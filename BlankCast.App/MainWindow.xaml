@@ -1,0 +1,45 @@
+<Window
+    x:Class="BlankCast.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:BlankCast.App.Views"
+    Title="BlankCast">
+
+    <Grid x:Name="RootContainer" Background="#000000" KeyDown="RootContainer_KeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleBarRow" Height="32" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Minimal Custom Draggable Titlebar (visible in Idle & Windowed Mirroring) -->
+        <Grid
+            x:Name="CustomTitleBar"
+            Grid.Row="0"
+            Background="#000000"
+            BorderBrush="#1A1A1A"
+            BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="14,0,140,0">
+                <TextBlock
+                    Text="blankcast"
+                    FontSize="11"
+                    CharacterSpacing="140"
+                    Foreground="#8A8A8A"
+                    VerticalAlignment="Center" />
+                <TextBlock
+                    x:Name="TitleBarSessionText"
+                    Text=""
+                    Visibility="Collapsed"
+                    FontSize="11"
+                    Foreground="#555555"
+                    VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Primary View Stack -->
+        <Grid Grid.Row="1">
+            <views:IdleView x:Name="IdleViewControl" Visibility="Visible" />
+            <views:MirroringView x:Name="MirroringViewControl" Visibility="Collapsed" />
+            <views:SettingsDrawer x:Name="SettingsDrawerControl" Visibility="Collapsed" />
+        </Grid>
+    </Grid>
+</Window>

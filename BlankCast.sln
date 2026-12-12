@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlankCast.App", "BlankCast.App\BlankCast.App.csproj", "{B7E2F0A1-4E42-4D5A-9B0E-8A1C6B7C8D01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlankCast.Tests", "BlankCast.Tests\BlankCast.Tests.csproj", "{C8F3D1B2-5F53-4E6B-8C1F-9B2D7C8D9E02}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B7E2F0A1-4E42-4D5A-9B0E-8A1C6B7C8D01}.Debug|x64.ActiveCfg = Debug|x64
+		{B7E2F0A1-4E42-4D5A-9B0E-8A1C6B7C8D01}.Debug|x64.Build.0 = Debug|x64
+		{B7E2F0A1-4E42-4D5A-9B0E-8A1C6B7C8D01}.Release|x64.ActiveCfg = Release|x64
+		{B7E2F0A1-4E42-4D5A-9B0E-8A1C6B7C8D01}.Release|x64.Build.0 = Release|x64
+		{C8F3D1B2-5F53-4E6B-8C1F-9B2D7C8D9E02}.Debug|x64.ActiveCfg = Debug|x64
+		{C8F3D1B2-5F53-4E6B-8C1F-9B2D7C8D9E02}.Debug|x64.Build.0 = Debug|x64
+		{C8F3D1B2-5F53-4E6B-8C1F-9B2D7C8D9E02}.Release|x64.ActiveCfg = Release|x64
+		{C8F3D1B2-5F53-4E6B-8C1F-9B2D7C8D9E02}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+EndGlobal

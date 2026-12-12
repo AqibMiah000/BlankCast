@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\BlankCast.App\Input\HidDescriptors.cs" Link="AppCode\HidDescriptors.cs" />
+    <Compile Include="..\BlankCast.App\Input\BluetoothHidPeripheralService.cs" Link="AppCode\BluetoothHidPeripheralService.cs" />
+    <Compile Include="..\BlankCast.App\Input\ViewportInputMapper.cs" Link="AppCode\ViewportInputMapper.cs" />
+    <Compile Include="..\BlankCast.App\Services\SettingsStore.cs" Link="AppCode\SettingsStore.cs" />
+    <Compile Include="..\BlankCast.App\Interop\UxPlayNative.cs" Link="AppCode\UxPlayNative.cs" />
+    <Compile Include="..\BlankCast.App\Interop\Win32Native.cs" Link="AppCode\Win32Native.cs" />
+  </ItemGroup>
+
+  <Target Name="CopyNativeEngineForTests" AfterTargets="Build">
+    <PropertyGroup>
+      <NativeStagingDir>$(MSBuildProjectDirectory)\..\build\native</NativeStagingDir>
+      <NativeTargetDir>$(OutDir)native</NativeTargetDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <NativeTestFiles Include="$(NativeStagingDir)\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(NativeTestFiles)" DestinationFiles="@(NativeTestFiles->'$(NativeTargetDir)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" Condition="Exists('$(NativeStagingDir)\uxplay_core.dll')" />
+  </Target>
+
+</Project>

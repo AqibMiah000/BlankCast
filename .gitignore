@@ -1,0 +1,17 @@
+# Build artifacts & staged binaries
+build/
+dist/
+**/bin/
+**/obj/
+*.user
+*.suo
+.vs/
+*.pdb
+*.log
+
+# Cloned upstream dependency (populated by scripts/setup_windows_deps.ps1)
+core/third_party/UxPlay/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

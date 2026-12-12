@@ -1,0 +1,131 @@
+<Window
+    x:Class="BlankCast.App.Views.SidebarOverlayWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="Transparent">
+        <Grid
+            x:Name="ContentPanel"
+            Background="#0A0A0A"
+            BorderBrush="#1A1A1A"
+            BorderThickness="1,0,0,0">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="SlideTransform" X="24" />
+            </Grid.RenderTransform>
+
+            <Grid Padding="18,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,18">
+                    <TextBlock
+                        Text="CONTROLS"
+                        FontSize="10"
+                        CharacterSpacing="160"
+                        Foreground="#8A8A8A" />
+                    <TextBlock
+                        x:Name="DeviceLabel"
+                        Text="iPhone"
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        Foreground="#FFFFFF"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        x:Name="StreamInfoLabel"
+                        Text="H.264 · Live"
+                        FontSize="11"
+                        Foreground="#8A8A8A" />
+                </StackPanel>
+
+                <!-- Controls & Settings -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                Text="DISPLAY"
+                                FontSize="10"
+                                CharacterSpacing="140"
+                                Foreground="#8A8A8A" />
+
+                            <Button
+                                x:Name="AspectBtn"
+                                Content="Aspect: Fit"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="AspectBtn_Click" />
+
+                            <Button
+                                x:Name="MiniModeBtn"
+                                Content="Always-on-Top Mini (Alt+T)"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="MiniModeBtn_Click" />
+
+                            <Button
+                                x:Name="FullscreenBtn"
+                                Content="Fullscreen (F11)"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="FullscreenBtn_Click" />
+
+                            <Button
+                                x:Name="AudioOnlyBtn"
+                                Content="Audio-Only Clock"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="AudioOnlyBtn_Click" />
+                        </StackPanel>
+
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                Text="CONTROL &amp; RECEIVER"
+                                FontSize="10"
+                                CharacterSpacing="140"
+                                Foreground="#8A8A8A" />
+
+                            <Button
+                                x:Name="PcControlBtn"
+                                Content="PC Control: On"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="PcControlBtn_Click" />
+
+                            <Button
+                                x:Name="SettingsBtn"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="SettingsBtn_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE713;" FontSize="12" Foreground="#FFFFFF" />
+                                    <TextBlock Text="Settings (Ctrl+,)" FontSize="12" Foreground="#FFFFFF" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Footer Disconnect -->
+                <StackPanel Grid.Row="2" Spacing="8" Padding="0,16,0,0">
+                    <Button
+                        x:Name="DisconnectBtn"
+                        Content="Disconnect"
+                        HorizontalAlignment="Stretch"
+                        Style="{StaticResource OledPrimaryButtonStyle}"
+                        Click="DisconnectBtn_Click" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

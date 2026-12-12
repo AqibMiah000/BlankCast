@@ -1,0 +1,155 @@
+<UserControl
+    x:Class="BlankCast.App.Views.IdleView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="#000000" Padding="40,32">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Status Bar -->
+        <Grid Grid.Row="0">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <TextBlock
+                    Text="blankcast"
+                    FontSize="20"
+                    FontWeight="Light"
+                    CharacterSpacing="160"
+                    Foreground="#FFFFFF"
+                    VerticalAlignment="Center" />
+                <Border
+                    x:Name="BroadcastNamePill"
+                    Background="#0A0A0A"
+                    BorderBrush="#1A1A1A"
+                    BorderThickness="1"
+                    CornerRadius="999"
+                    Padding="10,4"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        x:Name="BroadcastNameText"
+                        Text="BlankCast"
+                        FontSize="11"
+                        Foreground="#8A8A8A" />
+                </Border>
+            </StackPanel>
+
+            <Button
+                x:Name="SettingsButton"
+                HorizontalAlignment="Right"
+                Style="{StaticResource OledIconButtonStyle}"
+                Click="SettingsButton_Click">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE713;" FontSize="13" Foreground="#FFFFFF" />
+                    <TextBlock Text="Settings" FontSize="12" Foreground="#FFFFFF" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Center Minimalist Connection Prompt -->
+        <StackPanel
+            Grid.Row="1"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="18"
+            MaxWidth="460">
+
+            <Border
+                Width="64"
+                Height="64"
+                CornerRadius="32"
+                BorderBrush="#1A1A1A"
+                BorderThickness="1"
+                Background="#0A0A0A"
+                HorizontalAlignment="Center">
+                <FontIcon Glyph="&#xE8EA;" FontSize="24" Foreground="#FFFFFF" />
+            </Border>
+
+            <TextBlock
+                x:Name="StatusTitleText"
+                Text="Ready to Connect"
+                FontSize="28"
+                FontWeight="SemiBold"
+                Foreground="#FFFFFF"
+                HorizontalAlignment="Center" />
+
+            <TextBlock
+                x:Name="StatusSubtitleText"
+                Text="On your iPhone or iPad, open Control Center → Screen Mirroring and select this PC. No iOS app required."
+                FontSize="13"
+                Foreground="#8A8A8A"
+                TextWrapping="Wrap"
+                TextAlignment="Center"
+                LineHeight="20" />
+
+            <!-- Optional AirPlay Pairing PIN Card (visible when PIN enabled or prompted) -->
+            <Border
+                x:Name="PinCard"
+                Visibility="Collapsed"
+                Background="#0A0A0A"
+                BorderBrush="#1A1A1A"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="20,12"
+                HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock
+                        Text="PAIRING PIN"
+                        FontSize="10"
+                        CharacterSpacing="120"
+                        Foreground="#8A8A8A"
+                        VerticalAlignment="Center" />
+                    <TextBlock
+                        x:Name="PinValueText"
+                        Text="0000"
+                        FontSize="22"
+                        FontWeight="SemiBold"
+                        CharacterSpacing="200"
+                        Foreground="#FFFFFF"
+                        VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- Bottom Telemetry Pills (Network Band + Bluetooth LE HID) -->
+        <Grid Grid.Row="2">
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <!-- Network Band Badge -->
+                <Border
+                    x:Name="NetworkBadgeBorder"
+                    Background="#0A0A0A"
+                    BorderBrush="#1A1A1A"
+                    BorderThickness="1"
+                    CornerRadius="999"
+                    Padding="12,6">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Ellipse x:Name="NetworkDot" Width="7" Height="7" Fill="#FFFFFF" />
+                        <TextBlock x:Name="NetworkBadgeText" Text="5GHz" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        <TextBlock x:Name="NetworkDetailText" Text="Low-Jitter" FontSize="11" Foreground="#8A8A8A" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Bluetooth HID Status Pill -->
+                <Button
+                    x:Name="BlePillButton"
+                    Style="{StaticResource OledPillButtonStyle}"
+                    Click="BlePillButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Ellipse x:Name="BleDot" Width="7" Height="7" Fill="#8A8A8A" />
+                        <TextBlock x:Name="BleStatusText" Text="PC Control: Ready to Pair" FontSize="12" Foreground="#FFFFFF" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <TextBlock
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Text="D3D11 · WASAPI2 · BLE HOGP"
+                FontSize="11"
+                CharacterSpacing="80"
+                Foreground="#8A8A8A" />
+        </Grid>
+    </Grid>
+</UserControl>

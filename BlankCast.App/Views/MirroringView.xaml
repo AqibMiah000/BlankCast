@@ -1,0 +1,73 @@
+<UserControl
+    x:Class="BlankCast.App.Views.MirroringView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid
+        x:Name="RootGrid"
+        Background="#000000"
+        PointerMoved="RootGrid_PointerMoved"
+        SizeChanged="RootGrid_SizeChanged">
+
+        <!-- Video surface slot tracked by NativeVideoHost child HWND -->
+        <Border x:Name="VideoSurfaceSlot" Background="#000000" />
+
+        <!-- Audio-Only OLED Minimal Clock Mode -->
+        <Grid
+            x:Name="AudioOnlyOverlay"
+            Visibility="Collapsed"
+            Background="#000000">
+            <StackPanel
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="14">
+                <TextBlock
+                    x:Name="OledClockText"
+                    Text="12:00"
+                    FontSize="84"
+                    FontWeight="ExtraLight"
+                    CharacterSpacing="60"
+                    Foreground="#FFFFFF"
+                    HorizontalAlignment="Center" />
+                <TextBlock
+                    x:Name="OledDateText"
+                    Text="AUDIO-ONLY OLED MODE"
+                    FontSize="12"
+                    CharacterSpacing="160"
+                    Foreground="#8A8A8A"
+                    HorizontalAlignment="Center" />
+                <Border
+                    Background="#0A0A0A"
+                    BorderBrush="#1A1A1A"
+                    BorderThickness="1"
+                    CornerRadius="999"
+                    Padding="14,6"
+                    HorizontalAlignment="Center"
+                    Margin="0,8,0,0">
+                    <TextBlock
+                        x:Name="AudioOnlyDeviceText"
+                        Text="Connected to iPhone · WASAPI2 Low-Latency"
+                        FontSize="12"
+                        Foreground="#8A8A8A" />
+                </Border>
+                <TextBlock
+                    x:Name="AudioOnlyHintText"
+                    Visibility="Collapsed"
+                    Text="Connected via AirPlay Audio (no video stream). For full screen mirroring, open iPhone Control Center → Screen Mirroring."
+                    FontSize="12"
+                    Foreground="#8A8A8A"
+                    TextWrapping="Wrap"
+                    TextAlignment="Center"
+                    MaxWidth="420"
+                    Margin="0,6,0,0" />
+                <Button
+                    x:Name="ReturnToVideoButton"
+                    Content="Return to Video"
+                    Style="{StaticResource OledPillButtonStyle}"
+                    HorizontalAlignment="Center"
+                    Margin="0,12,0,0"
+                    Click="ExitAudioOnlyButton_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>
