@@ -6,7 +6,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = "1.0.0",
+    [string]$Version = "1.1.0",
     [string]$MsysRoot = "C:\msys64"
 )
 
@@ -47,12 +47,16 @@ if (Test-Path $ExePath) { Remove-Item -Force $ExePath }
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 Copy-Item -Path (Join-Path $AppOutDir "*") -Destination $StageDir -Recurse -Force
 
-# Strip debug symbols / test / import libs not needed at runtime
+# Strip debug symbols / test / import libs and non-en-US localization satellite folders not needed at runtime
 Get-ChildItem -Path $StageDir -Recurse -File | Where-Object {
     $_.Extension -eq ".pdb" -or
     $_.Name -eq "test_uxplay_bridge.exe" -or
     $_.Name -eq "libuxplay_core.dll.a"
 } | Remove-Item -Force
+
+Get-ChildItem -Path $StageDir -Directory | Where-Object {
+    $_.Name -match '^[a-z]{2}(-[A-Za-z0-9]+)+$' -and $_.Name -ne 'en-US'
+} | Remove-Item -Recurse -Force
 
 # 3. Create portable ZIP
 Write-Host "==> Creating $ZipPath ..." -ForegroundColor Cyan
@@ -65,7 +69,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # 4. Build single-file NSIS Setup.exe
 Write-Host "==> Building NSIS installer $ExePath ..." -ForegroundColor Cyan
-& $MakensisExe "/DAPP_VERSION=$Version" "/DSTAGE_DIR=$StageDir" "/DOUT_FILE=$ExePath" $NsiScript
+$IconFile = Join-Path $RepoRoot "BlankCast.App\Assets\blankcast.ico"
+$nsisArgs = @("/DAPP_VERSION=$Version", "/DSTAGE_DIR=$StageDir", "/DOUT_FILE=$ExePath")
+if (Test-Path $IconFile) {
+    $nsisArgs += "/DICON_FILE=$IconFile"
+}
+$nsisArgs += $NsiScript
+& $MakensisExe @nsisArgs
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ExePath)) {
     throw "makensis.exe failed with exit code $LASTEXITCODE"
 }

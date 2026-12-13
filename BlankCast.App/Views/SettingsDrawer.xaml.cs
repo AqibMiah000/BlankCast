@@ -2,6 +2,7 @@ using System;
 using BlankCast.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 
 namespace BlankCast.App.Views;
@@ -35,6 +36,13 @@ public sealed partial class SettingsDrawer : UserControl
         DecoderCombo.SelectedIndex = _working.DecoderPreference == DecoderBackend.D3D12 ? 1 : 0;
         LowLatencyToggle.IsOn = _working.LowLatencyMode;
         H265Toggle.IsOn = _working.EnableH265;
+        AutoFitToggle.IsOn = _working.AutoFitAspectRatio;
+        TelemetryToggle.IsOn = _working.ShowTelemetryHud;
+        AudioOffsetSlider.Value = Math.Clamp(_working.AudioOffsetMs, -250, 250);
+        UpdateAudioOffsetLabel((int)Math.Round(AudioOffsetSlider.Value));
+        SystemTrayToggle.IsOn = _working.EnableSystemTray;
+        StartupToggle.IsOn = _working.RunAtStartup;
+        AutoUpdateToggle.IsOn = _working.AutoCheckUpdates;
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
@@ -51,8 +59,30 @@ public sealed partial class SettingsDrawer : UserControl
         _working.DecoderPreference = DecoderCombo.SelectedIndex == 1 ? DecoderBackend.D3D12 : DecoderBackend.D3D11;
         _working.LowLatencyMode = LowLatencyToggle.IsOn;
         _working.EnableH265 = H265Toggle.IsOn;
+        _working.AutoFitAspectRatio = AutoFitToggle.IsOn;
+        _working.ShowTelemetryHud = TelemetryToggle.IsOn;
+        _working.AudioOffsetMs = (int)Math.Round(AudioOffsetSlider.Value);
+        _working.EnableSystemTray = SystemTrayToggle.IsOn;
+        _working.RunAtStartup = StartupToggle.IsOn;
+        _working.AutoCheckUpdates = AutoUpdateToggle.IsOn;
 
         SettingsSaved?.Invoke(SettingsStore.Sanitize(_working));
+    }
+
+    private void AudioOffsetSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        UpdateAudioOffsetLabel((int)Math.Round(e.NewValue));
+    }
+
+    private void ResetAudioOffsetBtn_Click(object sender, RoutedEventArgs e)
+    {
+        AudioOffsetSlider.Value = 0;
+    }
+
+    private void UpdateAudioOffsetLabel(int ms)
+    {
+        if (AudioOffsetLabel is null) return;
+        AudioOffsetLabel.Text = ms > 0 ? $"+{ms} ms" : $"{ms} ms";
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Closed?.Invoke();

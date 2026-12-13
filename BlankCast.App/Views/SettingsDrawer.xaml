@@ -39,6 +39,7 @@
                     <Button
                         HorizontalAlignment="Right"
                         VerticalAlignment="Top"
+                        AutomationProperties.Name="Close Settings"
                         Style="{StaticResource OledIconButtonStyle}"
                         Click="CloseButton_Click">
                         <FontIcon Glyph="&#xE711;" FontSize="12" Foreground="#FFFFFF" />
@@ -47,11 +48,14 @@
 
                 <!-- Form Controls -->
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="18" Padding="0,0,4,0">
+                    <StackPanel Spacing="16" Padding="0,0,4,0">
+                        <TextBlock Text="RECEIVER" FontSize="10" CharacterSpacing="140" Foreground="#8A8A8A" />
+
                         <StackPanel Spacing="6">
                             <TextBlock Text="Broadcast Name" FontSize="12" Foreground="#8A8A8A" />
                             <TextBox
                                 x:Name="BroadcastNameBox"
+                                AutomationProperties.Name="Broadcast Name"
                                 Background="#000000"
                                 Foreground="#FFFFFF"
                                 BorderBrush="#1A1A1A"
@@ -63,6 +67,7 @@
                             <TextBlock Text="AirPlay Pairing PIN (Optional 4-digit)" FontSize="12" Foreground="#8A8A8A" />
                             <TextBox
                                 x:Name="PinBox"
+                                AutomationProperties.Name="AirPlay Pairing PIN"
                                 MaxLength="4"
                                 Background="#000000"
                                 Foreground="#FFFFFF"
@@ -71,10 +76,14 @@
                                 PlaceholderText="Leave blank for open access" />
                         </StackPanel>
 
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <TextBlock Text="VIDEO &amp; DISPLAY" FontSize="10" CharacterSpacing="140" Foreground="#8A8A8A" />
+
                         <StackPanel Spacing="6">
                             <TextBlock Text="Max Resolution" FontSize="12" Foreground="#8A8A8A" />
                             <ComboBox
                                 x:Name="ResolutionCombo"
+                                AutomationProperties.Name="Max Resolution"
                                 HorizontalAlignment="Stretch"
                                 Background="#000000"
                                 Foreground="#FFFFFF"
@@ -89,6 +98,7 @@
                             <TextBlock Text="Target Frame Rate" FontSize="12" Foreground="#8A8A8A" />
                             <ComboBox
                                 x:Name="FpsCombo"
+                                AutomationProperties.Name="Target Frame Rate"
                                 HorizontalAlignment="Stretch"
                                 Background="#000000"
                                 Foreground="#FFFFFF"
@@ -102,6 +112,7 @@
                             <TextBlock Text="Hardware Video Decoder" FontSize="12" Foreground="#8A8A8A" />
                             <ComboBox
                                 x:Name="DecoderCombo"
+                                AutomationProperties.Name="Hardware Video Decoder"
                                 HorizontalAlignment="Stretch"
                                 Background="#000000"
                                 Foreground="#FFFFFF"
@@ -128,6 +139,7 @@
                                 </StackPanel>
                                 <ToggleSwitch
                                     x:Name="LowLatencyToggle"
+                                    AutomationProperties.Name="Zero-Sync Low-Latency Mode"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
                                     OnContent=""
@@ -153,6 +165,185 @@
                                 </StackPanel>
                                 <ToggleSwitch
                                     x:Name="H265Toggle"
+                                    AutomationProperties.Name="HEVC H.265 4K Mode"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    OnContent=""
+                                    OffContent=""
+                                    MinWidth="0" />
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Background="#000000"
+                            BorderBrush="#1A1A1A"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                            <Grid>
+                                <StackPanel Spacing="2" Margin="0,0,56,0">
+                                    <TextBlock Text="Auto-Fit Phone Aspect Ratio" FontSize="13" FontWeight="Medium" Foreground="#FFFFFF" />
+                                    <TextBlock
+                                        Text="Automatically sizes window to match iPhone portrait or landscape ratio."
+                                        FontSize="11"
+                                        Foreground="#8A8A8A"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="AutoFitToggle"
+                                    AutomationProperties.Name="Auto-Fit Phone Aspect Ratio"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    OnContent=""
+                                    OffContent=""
+                                    MinWidth="0" />
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Background="#000000"
+                            BorderBrush="#1A1A1A"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                            <Grid>
+                                <StackPanel Spacing="2" Margin="0,0,56,0">
+                                    <TextBlock Text="Show Live Telemetry HUD" FontSize="13" FontWeight="Medium" Foreground="#FFFFFF" />
+                                    <TextBlock
+                                        Text="Displays live FPS, active decoder, and dropped-frame stats in the sidebar."
+                                        FontSize="11"
+                                        Foreground="#8A8A8A"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="TelemetryToggle"
+                                    AutomationProperties.Name="Show Live Telemetry HUD"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    OnContent=""
+                                    OffContent=""
+                                    MinWidth="0" />
+                            </Grid>
+                        </Border>
+
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <TextBlock Text="AUDIO" FontSize="10" CharacterSpacing="140" Foreground="#8A8A8A" />
+
+                        <Border
+                            Background="#000000"
+                            BorderBrush="#1A1A1A"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                            <StackPanel Spacing="8">
+                                <Grid>
+                                    <TextBlock Text="Audio Sync Offset" FontSize="13" FontWeight="Medium" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                        <TextBlock
+                                            x:Name="AudioOffsetLabel"
+                                            Text="0 ms"
+                                            FontSize="12"
+                                            Foreground="#8A8A8A"
+                                            VerticalAlignment="Center" />
+                                        <Button
+                                            x:Name="ResetAudioOffsetBtn"
+                                            Content="Reset"
+                                            Padding="8,3"
+                                            FontSize="11"
+                                            AutomationProperties.Name="Reset Audio Sync Offset"
+                                            Style="{StaticResource OledIconButtonStyle}"
+                                            Click="ResetAudioOffsetBtn_Click" />
+                                    </StackPanel>
+                                </Grid>
+                                <Slider
+                                    x:Name="AudioOffsetSlider"
+                                    Minimum="-250"
+                                    Maximum="250"
+                                    StepFrequency="10"
+                                    TickFrequency="50"
+                                    AutomationProperties.Name="Audio Sync Offset in milliseconds"
+                                    ValueChanged="AudioOffsetSlider_ValueChanged" />
+                                <TextBlock
+                                    Text="Negative delays video; positive delays audio to align lip-sync."
+                                    FontSize="11"
+                                    Foreground="#8A8A8A"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <TextBlock Text="APP &amp; BACKGROUND" FontSize="10" CharacterSpacing="140" Foreground="#8A8A8A" />
+
+                        <Border
+                            Background="#000000"
+                            BorderBrush="#1A1A1A"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                            <Grid>
+                                <StackPanel Spacing="2" Margin="0,0,56,0">
+                                    <TextBlock Text="System Tray &amp; Background Mode" FontSize="13" FontWeight="Medium" Foreground="#FFFFFF" />
+                                    <TextBlock
+                                        Text="Minimize to tray on close, listen in background, and pop up on mirroring."
+                                        FontSize="11"
+                                        Foreground="#8A8A8A"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="SystemTrayToggle"
+                                    AutomationProperties.Name="System Tray and Background Mode"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    OnContent=""
+                                    OffContent=""
+                                    MinWidth="0" />
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Background="#000000"
+                            BorderBrush="#1A1A1A"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                            <Grid>
+                                <StackPanel Spacing="2" Margin="0,0,56,0">
+                                    <TextBlock Text="Launch at Windows Startup" FontSize="13" FontWeight="Medium" Foreground="#FFFFFF" />
+                                    <TextBlock
+                                        Text="Start BlankCast automatically when you sign in to Windows."
+                                        FontSize="11"
+                                        Foreground="#8A8A8A"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="StartupToggle"
+                                    AutomationProperties.Name="Launch at Windows Startup"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    OnContent=""
+                                    OffContent=""
+                                    MinWidth="0" />
+                            </Grid>
+                        </Border>
+
+                        <Border
+                            Background="#000000"
+                            BorderBrush="#1A1A1A"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                            <Grid>
+                                <StackPanel Spacing="2" Margin="0,0,56,0">
+                                    <TextBlock Text="Check for Updates Automatically" FontSize="13" FontWeight="Medium" Foreground="#FFFFFF" />
+                                    <TextBlock
+                                        Text="Check GitHub Releases on launch and show a subtle pill if an update is available."
+                                        FontSize="11"
+                                        Foreground="#8A8A8A"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="AutoUpdateToggle"
+                                    AutomationProperties.Name="Check for Updates Automatically"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
                                     OnContent=""

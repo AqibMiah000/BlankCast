@@ -29,6 +29,22 @@ public sealed class AppSettings
     public bool EnableH265 { get; set; } = false;
     public bool PcControlEnabled { get; set; } = true;
     public bool AspectFill { get; set; } = false;
+    public bool AutoFitAspectRatio { get; set; } = true;
+    public bool ShowTelemetryHud { get; set; } = false;
+    public double AudioVolume { get; set; } = 1.0;
+    public bool AudioMuted { get; set; } = false;
+    public int AudioOffsetMs { get; set; } = 0;
+    public bool EnableSystemTray { get; set; } = false;
+    public bool RunAtStartup { get; set; } = false;
+    public bool AutoCheckUpdates { get; set; } = true;
+    public int? WindowX { get; set; }
+    public int? WindowY { get; set; }
+    public int? WindowWidth { get; set; }
+    public int? WindowHeight { get; set; }
+    public int? MiniWindowX { get; set; }
+    public int? MiniWindowY { get; set; }
+    public int? MiniWindowWidth { get; set; }
+    public int? MiniWindowHeight { get; set; }
 
     public AppSettings Clone() => new()
     {
@@ -40,7 +56,23 @@ public sealed class AppSettings
         LowLatencyMode = LowLatencyMode,
         EnableH265 = EnableH265,
         PcControlEnabled = PcControlEnabled,
-        AspectFill = AspectFill
+        AspectFill = AspectFill,
+        AutoFitAspectRatio = AutoFitAspectRatio,
+        ShowTelemetryHud = ShowTelemetryHud,
+        AudioVolume = AudioVolume,
+        AudioMuted = AudioMuted,
+        AudioOffsetMs = AudioOffsetMs,
+        EnableSystemTray = EnableSystemTray,
+        RunAtStartup = RunAtStartup,
+        AutoCheckUpdates = AutoCheckUpdates,
+        WindowX = WindowX,
+        WindowY = WindowY,
+        WindowWidth = WindowWidth,
+        WindowHeight = WindowHeight,
+        MiniWindowX = MiniWindowX,
+        MiniWindowY = MiniWindowY,
+        MiniWindowWidth = MiniWindowWidth,
+        MiniWindowHeight = MiniWindowHeight
     };
 }
 
@@ -132,6 +164,29 @@ public sealed class SettingsStore
         }
 
         s.TargetFps = (s.TargetFps == 30) ? 30 : 60;
+        if (double.IsNaN(s.AudioVolume) || double.IsInfinity(s.AudioVolume))
+        {
+            s.AudioVolume = 1.0;
+        }
+        s.AudioVolume = Math.Clamp(s.AudioVolume, 0.0, 1.0);
+        s.AudioOffsetMs = Math.Clamp(s.AudioOffsetMs, -250, 250);
+
+        if (s.WindowWidth is < 360 || s.WindowHeight is < 260)
+        {
+            s.WindowX = null;
+            s.WindowY = null;
+            s.WindowWidth = null;
+            s.WindowHeight = null;
+        }
+
+        if (s.MiniWindowWidth is < 220 || s.MiniWindowHeight is < 220)
+        {
+            s.MiniWindowX = null;
+            s.MiniWindowY = null;
+            s.MiniWindowWidth = null;
+            s.MiniWindowHeight = null;
+        }
+
         return s;
     }
 }

@@ -2,7 +2,7 @@
 !include "MUI2.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "1.0.0"
+  !define APP_VERSION "1.1.0"
 !endif
 
 !ifndef STAGE_DIR
@@ -11,6 +11,11 @@
 
 !ifndef OUT_FILE
   !error "OUT_FILE must be defined"
+!endif
+
+!ifdef ICON_FILE
+  !define MUI_ICON "${ICON_FILE}"
+  !define MUI_UNICON "${ICON_FILE}"
 !endif
 
 Unicode true
@@ -50,6 +55,7 @@ Section "BlankCast (x64)" SecMain
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlankCast" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlankCast" "Publisher" "BlankCast"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlankCast" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlankCast" "DisplayIcon" "$INSTDIR\BlankCast.App.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlankCast" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlankCast" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\BlankCast" "NoRepair" 1

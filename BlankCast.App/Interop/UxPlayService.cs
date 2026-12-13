@@ -115,6 +115,9 @@ public sealed class UxPlayService : IDisposable
                     CurrentState = UxPlayNative.BcConnectionState.Error;
                     return false;
                 }
+
+                UxPlayNative.bc_engine_set_volume(_engine, settings.AudioMuted ? 0.0 : settings.AudioVolume);
+                UxPlayNative.bc_engine_set_audio_offset_ms(_engine, settings.AudioOffsetMs);
                 return true;
             }
             finally
@@ -189,6 +192,46 @@ public sealed class UxPlayService : IDisposable
             {
                 UxPlayNative.bc_engine_set_audio_only(_engine, audioOnly);
             }
+        }
+    }
+
+    public void SetVolume(double volume0To1)
+    {
+        lock (_sync)
+        {
+            if (_engine != IntPtr.Zero)
+            {
+                UxPlayNative.bc_engine_set_volume(_engine, Math.Clamp(volume0To1, 0.0, 1.0));
+            }
+        }
+    }
+
+    public void SetAudioOffsetMs(int offsetMs)
+    {
+        lock (_sync)
+        {
+            if (_engine != IntPtr.Zero)
+            {
+                UxPlayNative.bc_engine_set_audio_offset_ms(_engine, Math.Clamp(offsetMs, -250, 250));
+            }
+        }
+    }
+
+    public int SaveScreenshotPng(string outputPath)
+    {
+        if (string.IsNullOrWhiteSpace(outputPath)) return -1;
+        IntPtr pathPtr = Marshal.StringToCoTaskMemUTF8(outputPath);
+        try
+        {
+            lock (_sync)
+            {
+                if (_engine == IntPtr.Zero) return -1;
+                return UxPlayNative.bc_engine_save_screenshot_png(_engine, pathPtr);
+            }
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(pathPtr);
         }
     }
 

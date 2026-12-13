@@ -22,6 +22,8 @@
     <Compile Include="..\BlankCast.App\Input\BluetoothHidPeripheralService.cs" Link="AppCode\BluetoothHidPeripheralService.cs" />
     <Compile Include="..\BlankCast.App\Input\ViewportInputMapper.cs" Link="AppCode\ViewportInputMapper.cs" />
     <Compile Include="..\BlankCast.App\Services\SettingsStore.cs" Link="AppCode\SettingsStore.cs" />
+    <Compile Include="..\BlankCast.App\Services\WindowGeometryHelper.cs" Link="AppCode\WindowGeometryHelper.cs" />
+    <Compile Include="..\BlankCast.App\Services\UpdateCheckService.cs" Link="AppCode\UpdateCheckService.cs" />
     <Compile Include="..\BlankCast.App\Interop\UxPlayNative.cs" Link="AppCode\UxPlayNative.cs" />
     <Compile Include="..\BlankCast.App\Interop\Win32Native.cs" Link="AppCode\Win32Native.cs" />
   </ItemGroup>
@@ -34,6 +36,7 @@
     <ItemGroup>
       <NativeTestFiles Include="$(NativeStagingDir)\**\*.*" />
     </ItemGroup>
+    <RemoveDir Directories="$(NativeTargetDir)" Condition="Exists('$(NativeTargetDir)')" />
     <Copy SourceFiles="@(NativeTestFiles)" DestinationFiles="@(NativeTestFiles->'$(NativeTargetDir)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" Condition="Exists('$(NativeStagingDir)\uxplay_core.dll')" />
   </Target>
 

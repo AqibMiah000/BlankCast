@@ -38,8 +38,16 @@ if(_USE_EXTERNAL_DNSSD)
     add_definitions(-DEXTERNAL_DNS_SD)
     add_subdirectory("${UXPLAY_ROOT}/lib/dns_sd" uxplay_dnssd)
 else()
-    message(STATUS "BlankCast: Using UxPlay built-in mDNSResponder (lib/mdnsd)")
-    add_subdirectory("${UXPLAY_ROOT}/lib/mdnsd" uxplay_dnssd)
+    message(STATUS "BlankCast: Using hybrid Windows DNS-SD (Apple Bonjour dnssd.dll with lib/mdnsd fallback)")
+    add_library(dnssd STATIC
+        "${UXPLAY_ROOT}/lib/mdnsd/mdnsd.c"
+        "src/dnssd_win_hybrid.c"
+    )
+    target_include_directories(dnssd PRIVATE
+        "${UXPLAY_ROOT}/lib"
+        "${UXPLAY_ROOT}/lib/mdnsd"
+    )
+    target_link_libraries(dnssd PRIVATE ws2_32 iphlpapi)
 endif()
 
 add_subdirectory("${UXPLAY_ROOT}/lib/llhttp" uxplay_llhttp)

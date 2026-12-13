@@ -43,6 +43,8 @@ public:
     void NotifyWindowResized(int32_t width, int32_t height);
     void SetAspectMode(bc_aspect_mode_t mode);
     void SetAudioOnly(bool audio_only);
+    void SetVideoDelayMs(int32_t delay_ms);
+    int32_t SaveScreenshotPng(const char* output_path_utf8);
 
     void FillTelemetry(bc_telemetry_t& out) const;
     std::string ActiveDecoderName() const;
@@ -88,6 +90,7 @@ private:
     uintptr_t window_handle_ = 0;
     bc_aspect_mode_t aspect_mode_ = BC_ASPECT_FIT;
     bool audio_only_ = false;
+    int32_t video_delay_ms_ = 0;
     bool first_frame_pushed_ = false;
     uint64_t first_pts_ns_ = 0;
 

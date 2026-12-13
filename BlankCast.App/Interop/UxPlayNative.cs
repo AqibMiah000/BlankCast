@@ -166,6 +166,12 @@ public static partial class UxPlayNative
     public static extern void bc_engine_set_volume(IntPtr engine, double volume0To1);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void bc_engine_set_audio_offset_ms(IntPtr engine, int offsetMs);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int bc_engine_save_screenshot_png(IntPtr engine, IntPtr outputPathUtf8);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern void bc_engine_disconnect_client(IntPtr engine);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]

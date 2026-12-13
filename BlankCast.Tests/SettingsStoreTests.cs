@@ -45,4 +45,39 @@ public sealed class SettingsStoreTests
             if (File.Exists(tempPath)) File.Delete(tempPath);
         }
     }
+
+    [Fact]
+    public void DefaultsAndSanitization_HandleV11FieldsSafely()
+    {
+        var defaults = new AppSettings();
+        Assert.True(defaults.AutoFitAspectRatio);
+        Assert.False(defaults.EnableSystemTray);
+        Assert.False(defaults.RunAtStartup);
+        Assert.True(defaults.AutoCheckUpdates);
+        Assert.False(defaults.ShowTelemetryHud);
+        Assert.Equal(1.0, defaults.AudioVolume);
+        Assert.Equal(0, defaults.AudioOffsetMs);
+
+        var raw = new AppSettings
+        {
+            AudioVolume = 4.2,
+            AudioOffsetMs = -900,
+            WindowX = 10,
+            WindowY = 20,
+            WindowWidth = 100, // too small -> cleared
+            WindowHeight = 100,
+            MiniWindowX = 50,
+            MiniWindowY = 50,
+            MiniWindowWidth = 360,
+            MiniWindowHeight = 720
+        };
+
+        var clean = SettingsStore.Sanitize(raw);
+        Assert.Equal(1.0, clean.AudioVolume);
+        Assert.Equal(-250, clean.AudioOffsetMs);
+        Assert.Null(clean.WindowWidth);
+        Assert.Null(clean.WindowHeight);
+        Assert.Equal(360, clean.MiniWindowWidth);
+        Assert.Equal(720, clean.MiniWindowHeight);
+    }
 }

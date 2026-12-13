@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -11,9 +12,13 @@ using BlankCast.App.Views;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
+using Windows.Storage;
 using Windows.System;
+using Windows.UI.ViewManagement;
 using WinRT.Interop;
 
 namespace BlankCast.App;
@@ -31,9 +36,13 @@ public sealed partial class MainWindow : Window
     private readonly UxPlayService _uxPlay = new();
     private readonly NativeVideoHost _videoHost;
     private readonly SidebarOverlayWindow _sidebarOverlay;
+    private readonly EdgeHandleWindow _edgeHandle;
+    private readonly TrayIconService _trayIcon = new();
+    private readonly UISettings _uiSettings = new();
 
     private readonly DispatcherTimer _sidebarAnimTimer;
     private readonly DispatcherTimer _networkTimer;
+    private readonly DispatcherTimer _telemetryTimer;
 
     private bool _isMirroring;
     private bool _hasVideoStream;
@@ -41,14 +50,24 @@ public sealed partial class MainWindow : Window
     private bool _isFullscreen;
     private bool _isMiniMode;
     private bool _isSettingsOpen;
+    private bool _isShortcutsOpen;
+    private bool _isExplicitExit;
+    private bool _isHiddenInTray;
+    private bool _trayBalloonShown;
 
+    private bool _sidebarPinnedOpen;
     private bool _sidebarTargetOpen;
     private double _sidebarProgress;
     private long _sidebarOutSinceTicks;
+    private long _lastMouseMoveTicks;
+    private Win32Native.POINT _lastCursorPos;
 
     private RectInt32 _savedNormalBounds = new(160, 100, 1060, 700);
+    private string? _statusToastText;
 
-    public MainWindow()
+    public bool StartHiddenInTray { get; }
+
+    public MainWindow(bool startInBackground = false)
     {
         InitializeComponent();
 
@@ -58,9 +77,13 @@ public sealed partial class MainWindow : Window
         _appWindow = AppWindow.GetFromWindowId(windowId);
 
         _settings = _settingsStore.Load();
+        StartHiddenInTray = startInBackground && _settings.EnableSystemTray;
+        _isHiddenInTray = StartHiddenInTray;
+
         _inputMapper = new ViewportInputMapper(_bleHid) { Enabled = _settings.PcControlEnabled };
         _videoHost = new NativeVideoHost(_hwnd, _inputMapper);
         _sidebarOverlay = new SidebarOverlayWindow(_hwnd);
+        _edgeHandle = new EdgeHandleWindow(_hwnd);
 
         _sidebarAnimTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         _sidebarAnimTimer.Tick += SidebarAnimTimer_Tick;
@@ -68,7 +91,11 @@ public sealed partial class MainWindow : Window
         _networkTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _networkTimer.Tick += (_, _) => RefreshNetworkBand();
 
+        _telemetryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _telemetryTimer.Tick += (_, _) => RefreshTelemetryHud();
+
         ConfigureWindowChrome();
+        ApplySystemServices();
         WireEvents();
 
         Closed += MainWindow_Closed;
@@ -77,8 +104,30 @@ public sealed partial class MainWindow : Window
 
     private void ConfigureWindowChrome()
     {
-        _appWindow.Resize(new SizeInt32(1060, 700));
+        string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "blankcast.ico");
+        if (File.Exists(iconPath))
+        {
+            _appWindow.SetIcon(iconPath);
+        }
+
+        var workArea = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        _savedNormalBounds = WindowGeometryHelper.ValidateRestoredBounds(
+            _settings.WindowX,
+            _settings.WindowY,
+            _settings.WindowWidth,
+            _settings.WindowHeight,
+            workArea,
+            1060,
+            700);
+        _appWindow.MoveAndResize(_savedNormalBounds);
         ApplyCustomTitleBar(visible: true);
+    }
+
+    private void ApplySystemServices()
+    {
+        _trayIcon.SetEnabled(_settings.EnableSystemTray);
+        StartupRegistrationService.Apply(_settings.RunAtStartup);
+        _ = RefreshTelemetryTimerState();
     }
 
     private void ApplyCustomTitleBar(bool visible)
@@ -118,10 +167,13 @@ public sealed partial class MainWindow : Window
     private void WireEvents()
     {
         IdleViewControl.SettingsRequested += OpenSettings;
+        IdleViewControl.ShortcutsRequested += OpenShortcuts;
         IdleViewControl.RetryBluetoothRequested += () => _ = _bleHid.StartAsync();
+        IdleViewControl.UpdateClicked += OpenUrlInBrowser;
 
         SettingsDrawerControl.SettingsSaved += OnSettingsSaved;
         SettingsDrawerControl.Closed += CloseSettings;
+        ShortcutsOverlayControl.Closed += CloseShortcuts;
 
         MirroringViewControl.SurfaceSizeChanged += (_, _) => SyncVideoHostBounds();
         MirroringViewControl.ExitAudioOnlyRequested += ToggleAudioOnly;
@@ -132,8 +184,10 @@ public sealed partial class MainWindow : Window
             ReleaseCapture();
             SendMessageW(_hwnd, 0x00A1 /*WM_NCLBUTTONDOWN*/, new IntPtr(2 /*HTCAPTION*/), IntPtr.Zero);
         };
+        _videoHost.AppShortcutRequested += HandleShortcut;
 
         _appWindow.Changed += AppWindow_Changed;
+        _appWindow.Closing += AppWindow_Closing;
 
         _sidebarOverlay.DisconnectRequested += DisconnectActiveSession;
         _sidebarOverlay.TogglePcControlRequested += TogglePcControl;
@@ -142,6 +196,18 @@ public sealed partial class MainWindow : Window
         _sidebarOverlay.ToggleFullscreenRequested += ToggleFullscreen;
         _sidebarOverlay.ToggleAudioOnlyRequested += ToggleAudioOnly;
         _sidebarOverlay.OpenSettingsRequested += OpenSettings;
+        _sidebarOverlay.OpenShortcutsRequested += OpenShortcuts;
+        _sidebarOverlay.ScreenshotRequested += () => _ = CaptureScreenshotAsync();
+        _sidebarOverlay.ToggleMuteRequested += ToggleMute;
+        _sidebarOverlay.VolumeChanged += OnVolumeChanged;
+
+        _trayIcon.ShowRequested += () => DispatcherQueue.TryEnqueue(RestoreFromTray);
+        _trayIcon.SettingsRequested += () => DispatcherQueue.TryEnqueue(() =>
+        {
+            RestoreFromTray();
+            OpenSettings();
+        });
+        _trayIcon.QuitRequested += () => DispatcherQueue.TryEnqueue(ExitApplicationCleanly);
 
         _uxPlay.StateChanged += (state, device, detail) =>
         {
@@ -158,12 +224,17 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(() =>
             {
                 _inputMapper.UpdateStreamFormat(fmt.Width, fmt.Height, fmt.RotationDegrees, _settings.AspectFill);
+                ApplyAutoFitAspectRatioIfEnabled();
                 UpdateTitleBarSessionLabel();
                 UpdateSidebarState();
             });
 
         _uxPlay.PinRequired += pin =>
-            DispatcherQueue.TryEnqueue(() => IdleViewControl.UpdateBroadcastInfo(_settings.BroadcastName, pin));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                RestoreFromTray();
+                IdleViewControl.UpdateBroadcastInfo(_settings.BroadcastName, pin);
+            });
 
         _bleHid.StateChanged += (state, detail) =>
             DispatcherQueue.TryEnqueue(() => IdleViewControl.UpdateBluetoothStatus(state, detail));
@@ -172,17 +243,28 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(RefreshNetworkBand);
     }
 
+    private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        SaveCurrentWindowBounds();
+        if (_settings.EnableSystemTray && !_isExplicitExit)
+        {
+            args.Cancel = true;
+            HideToTray();
+        }
+    }
+
     private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
     {
         if (sender.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Minimized)
         {
             ResetSidebarImmediate();
+            _edgeHandle.HideImmediate();
             _sidebarAnimTimer.Stop();
             _videoHost.SetVisible(false);
             return;
         }
 
-        if (_isMirroring && !_isSettingsOpen && !_sidebarAnimTimer.IsEnabled)
+        if (_isMirroring && !_isSettingsOpen && !_isShortcutsOpen && !_isHiddenInTray && !_sidebarAnimTimer.IsEnabled)
         {
             _sidebarAnimTimer.Start();
         }
@@ -192,7 +274,7 @@ public sealed partial class MainWindow : Window
             SyncVideoHostBounds();
             if (_sidebarOverlay.IsShown)
             {
-                _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx());
+                _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), IsReducedMotion());
             }
         }
     }
@@ -207,6 +289,12 @@ public sealed partial class MainWindow : Window
         if (!_uxPlay.Start(_settings))
         {
             IdleViewControl.UpdateConnectionStatus("Engine Error", "Verify GStreamer runtime and Bonjour/mDNS availability.");
+        }
+
+        if (_settings.AutoCheckUpdates)
+        {
+            var update = await UpdateCheckService.CheckForUpdateAsync();
+            DispatcherQueue.TryEnqueue(() => IdleViewControl.SetUpdateAvailable(update));
         }
 
         await _bleHid.StartAsync();
@@ -228,36 +316,44 @@ public sealed partial class MainWindow : Window
                     "Ready to Connect",
                     "On your iPhone or iPad, open Control Center → Screen Mirroring and select this PC. No iOS app required.");
                 IdleViewControl.UpdateBroadcastInfo(_settings.BroadcastName, _settings.AirPlayPin);
+                _trayIcon.UpdateTooltip($"BlankCast ({_settings.BroadcastName}) · Ready");
                 break;
 
             case UxPlayNative.BcConnectionState.Connecting:
                 IdleViewControl.UpdateConnectionStatus(
                     $"Connecting {(string.IsNullOrWhiteSpace(device) ? "iPhone" : device)}...",
                     detail);
+                _trayIcon.UpdateTooltip("BlankCast · Connecting...");
                 break;
 
             case UxPlayNative.BcConnectionState.Mirroring:
                 _hasVideoStream = true;
                 _isAudioOnly = false;
+                RestoreFromTray();
                 EnterMirroringUi();
                 MirroringViewControl.SetAudioOnlyMode(false, device, true, _settings.BroadcastName);
+                ApplyAutoFitAspectRatioIfEnabled();
                 SyncVideoHostBounds();
                 UpdateTitleBarSessionLabel();
                 UpdateSidebarState();
+                _trayIcon.UpdateTooltip($"BlankCast · Mirroring {(string.IsNullOrWhiteSpace(device) ? "iPhone" : device)}");
                 break;
 
             case UxPlayNative.BcConnectionState.AudioOnly:
                 _isAudioOnly = true;
+                RestoreFromTray();
                 EnterMirroringUi();
                 MirroringViewControl.SetAudioOnlyMode(true, device, _hasVideoStream, _settings.BroadcastName);
                 SyncVideoHostBounds();
                 UpdateTitleBarSessionLabel();
                 UpdateSidebarState();
+                _trayIcon.UpdateTooltip($"BlankCast · Audio from {(string.IsNullOrWhiteSpace(device) ? "iPhone" : device)}");
                 break;
 
             case UxPlayNative.BcConnectionState.Error:
                 ExitMirroringUi();
                 IdleViewControl.UpdateConnectionStatus("Receiver Error", detail);
+                _trayIcon.UpdateTooltip("BlankCast · Receiver Error");
                 break;
         }
     }
@@ -278,24 +374,30 @@ public sealed partial class MainWindow : Window
             MirroringViewControl.Visibility = Visibility.Visible;
         }
 
-        if (!_isSettingsOpen && !_sidebarAnimTimer.IsEnabled)
+        _lastMouseMoveTicks = Environment.TickCount64;
+        if (!_isSettingsOpen && !_isShortcutsOpen && !_isHiddenInTray && !_sidebarAnimTimer.IsEnabled)
         {
             _sidebarAnimTimer.Start();
         }
 
         UpdateTitleBarSessionLabel();
         SyncVideoHostBounds();
+        _ = RefreshTelemetryTimerState();
     }
 
     private void ExitMirroringUi()
     {
         if (!_isMirroring) return;
 
+        SaveCurrentWindowBounds();
         _isMirroring = false;
         _hasVideoStream = false;
         _isAudioOnly = false;
+        _sidebarPinnedOpen = false;
+        _telemetryTimer.Stop();
         _sidebarAnimTimer.Stop();
         ResetSidebarImmediate();
+        _edgeHandle.HideImmediate();
         _videoHost.SetVisible(false);
 
         if (_isFullscreen)
@@ -310,6 +412,7 @@ public sealed partial class MainWindow : Window
             presenter.IsAlwaysOnTop = false;
         }
         _sidebarOverlay.SetAlwaysOnTop(false);
+        _edgeHandle.SetAlwaysOnTop(false);
 
         ApplyCustomTitleBar(visible: true);
         UpdateTitleBarSessionLabel();
@@ -321,19 +424,71 @@ public sealed partial class MainWindow : Window
         _inputMapper.ResetState();
     }
 
+    private void HideToTray()
+    {
+        _isHiddenInTray = true;
+        _sidebarAnimTimer.Stop();
+        _telemetryTimer.Stop();
+        ResetSidebarImmediate();
+        _edgeHandle.HideImmediate();
+        _videoHost.SetVisible(false);
+        _appWindow.Hide();
+        if (!_trayBalloonShown)
+        {
+            _trayBalloonShown = true;
+            _trayIcon.ShowBalloon("BlankCast running in tray", "AirPlay receiver is listening cleanly in the background.");
+        }
+    }
+
+    private void RestoreFromTray()
+    {
+        if (!_isHiddenInTray)
+        {
+            if (_appWindow.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Minimized)
+            {
+                Win32Native.ShowWindow(_hwnd, Win32Native.SW_RESTORE);
+                Win32Native.SetForegroundWindow(_hwnd);
+            }
+            return;
+        }
+
+        _isHiddenInTray = false;
+        _appWindow.Show();
+        Win32Native.ShowWindow(_hwnd, Win32Native.SW_RESTORE);
+        Win32Native.SetForegroundWindow(_hwnd);
+        Activate();
+        SyncVideoHostBounds();
+        if (_isMirroring && !_isSettingsOpen && !_isShortcutsOpen && !_sidebarAnimTimer.IsEnabled)
+        {
+            _sidebarAnimTimer.Start();
+        }
+        _ = RefreshTelemetryTimerState();
+    }
+
+    private void ExitApplicationCleanly()
+    {
+        _isExplicitExit = true;
+        SaveCurrentWindowBounds();
+        Close();
+    }
+
     private void ResetSidebarImmediate()
     {
+        _sidebarPinnedOpen = false;
         _sidebarTargetOpen = false;
         _sidebarProgress = 0.0;
         _sidebarOutSinceTicks = 0;
         _sidebarOverlay.HideImmediate();
     }
 
+    private bool IsReducedMotion() => !_uiSettings.AnimationsEnabled;
+
     private void SidebarAnimTimer_Tick(object? sender, object e)
     {
-        if (!_isMirroring || _isSettingsOpen)
+        if (!_isMirroring || _isSettingsOpen || _isShortcutsOpen || _isHiddenInTray)
         {
             ResetSidebarImmediate();
+            _edgeHandle.HideImmediate();
             _sidebarAnimTimer.Stop();
             return;
         }
@@ -347,6 +502,13 @@ public sealed partial class MainWindow : Window
         if (!Win32Native.ClientToScreen(_hwnd, ref origin))
         {
             return;
+        }
+
+        long now = Environment.TickCount64;
+        if (Math.Abs(pt.X - _lastCursorPos.X) > 2 || Math.Abs(pt.Y - _lastCursorPos.Y) > 2)
+        {
+            _lastCursorPos = pt;
+            _lastMouseMoveTicks = now;
         }
 
         int clientW = Math.Max(1, clientRect.Right - clientRect.Left);
@@ -364,7 +526,11 @@ public sealed partial class MainWindow : Window
         int topEdge = origin.Y + topOffset;
         int bottomEdge = origin.Y + clientH;
 
-        if (!_sidebarTargetOpen)
+        if (_sidebarPinnedOpen)
+        {
+            _sidebarTargetOpen = true;
+        }
+        else if (!_sidebarTargetOpen)
         {
             bool inOpenTrigger = overBlankCast &&
                                  pt.X >= openLeft && pt.X <= rightEdge &&
@@ -374,6 +540,7 @@ public sealed partial class MainWindow : Window
                 _sidebarTargetOpen = true;
                 _sidebarOutSinceTicks = 0;
                 UpdateSidebarState();
+                RefreshTelemetryHud();
             }
         }
         else
@@ -387,7 +554,6 @@ public sealed partial class MainWindow : Window
             }
             else
             {
-                long now = Environment.TickCount64;
                 if (_sidebarOutSinceTicks == 0)
                 {
                     _sidebarOutSinceTicks = now;
@@ -399,8 +565,13 @@ public sealed partial class MainWindow : Window
             }
         }
 
+        bool reducedMotion = IsReducedMotion();
         double prev = _sidebarProgress;
-        if (_sidebarTargetOpen)
+        if (reducedMotion)
+        {
+            _sidebarProgress = _sidebarTargetOpen ? 1.0 : 0.0;
+        }
+        else if (_sidebarTargetOpen)
         {
             _sidebarProgress = Math.Min(1.0, _sidebarProgress + 0.14);
         }
@@ -411,8 +582,118 @@ public sealed partial class MainWindow : Window
 
         if (_sidebarProgress != prev || (_sidebarProgress > 0.005 && !_sidebarOverlay.IsShown))
         {
-            _sidebarOverlay.SetPresentation(_sidebarProgress, scale, topOffset);
+            _sidebarOverlay.SetPresentation(_sidebarProgress, scale, topOffset, reducedMotion);
+            _ = RefreshTelemetryTimerState();
         }
+
+        // Subtle right-edge discovery handle when sidebar is closed and mouse recently moved
+        if (_sidebarProgress <= 0.02 && !_isAudioOnly)
+        {
+            long idleMs = now - _lastMouseMoveTicks;
+            double handleOpacity = overBlankCast && idleMs < 4000
+                ? (idleMs < 3000 ? 1.0 : Math.Max(0.0, 1.0 - ((idleMs - 3000) / 1000.0)))
+                : 0.0;
+            _edgeHandle.SetPresentation(handleOpacity, scale, topOffset);
+        }
+        else
+        {
+            _edgeHandle.HideImmediate();
+        }
+    }
+
+    private void ToggleSidebarPinned()
+    {
+        if (!_isMirroring || _isSettingsOpen || _isShortcutsOpen) return;
+        _sidebarPinnedOpen = !_sidebarPinnedOpen;
+        _sidebarTargetOpen = _sidebarPinnedOpen;
+        if (_sidebarPinnedOpen)
+        {
+            UpdateSidebarState();
+            RefreshTelemetryHud();
+        }
+    }
+
+    private bool RefreshTelemetryTimerState()
+    {
+        bool shouldRun = _isMirroring && _settings.ShowTelemetryHud && _sidebarOverlay.IsShown && !_isHiddenInTray;
+        if (shouldRun && !_telemetryTimer.IsEnabled)
+        {
+            RefreshTelemetryHud();
+            _telemetryTimer.Start();
+        }
+        else if (!shouldRun && _telemetryTimer.IsEnabled)
+        {
+            _telemetryTimer.Stop();
+        }
+        return shouldRun;
+    }
+
+    private void RefreshTelemetryHud()
+    {
+        if (!_settings.ShowTelemetryHud)
+        {
+            _sidebarOverlay.UpdateTelemetry(null, false);
+            return;
+        }
+        _sidebarOverlay.UpdateTelemetry(_uxPlay.GetTelemetry(), true);
+    }
+
+    private void ApplyAutoFitAspectRatioIfEnabled()
+    {
+        if (!_settings.AutoFitAspectRatio || _settings.AspectFill || !_isMirroring || !_hasVideoStream || _isFullscreen || _isAudioOnly)
+        {
+            return;
+        }
+
+        var fmt = _uxPlay.CurrentVideoFormat;
+        if (fmt.Width <= 0 || fmt.Height <= 0) return;
+
+        var area = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var current = new RectInt32(
+            _appWindow.Position.X,
+            _appWindow.Position.Y,
+            _appWindow.Size.Width,
+            _appWindow.Size.Height);
+
+        var fitted = WindowGeometryHelper.ComputeFittedWindowBounds(
+            current,
+            area,
+            fmt.Width,
+            fmt.Height,
+            GetTitleBarOffsetPx(),
+            _isMiniMode);
+
+        _appWindow.MoveAndResize(fitted);
+    }
+
+    private void SaveCurrentWindowBounds()
+    {
+        if (_isFullscreen || _isHiddenInTray) return;
+        if (_appWindow.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Minimized) return;
+
+        var bounds = new RectInt32(
+            _appWindow.Position.X,
+            _appWindow.Position.Y,
+            _appWindow.Size.Width,
+            _appWindow.Size.Height);
+
+        if (_isMiniMode)
+        {
+            _settings.MiniWindowX = bounds.X;
+            _settings.MiniWindowY = bounds.Y;
+            _settings.MiniWindowWidth = bounds.Width;
+            _settings.MiniWindowHeight = bounds.Height;
+        }
+        else if (!_isMirroring)
+        {
+            _savedNormalBounds = bounds;
+            _settings.WindowX = bounds.X;
+            _settings.WindowY = bounds.Y;
+            _settings.WindowWidth = bounds.Width;
+            _settings.WindowHeight = bounds.Height;
+        }
+
+        _settingsStore.Save(_settings);
     }
 
     private void UpdateTitleBarSessionLabel()
@@ -425,15 +706,20 @@ public sealed partial class MainWindow : Window
         }
 
         string dev = string.IsNullOrWhiteSpace(_uxPlay.ConnectedDeviceName) ? "iPhone" : _uxPlay.ConnectedDeviceName;
+        string baseLabel;
         if (_hasVideoStream)
         {
             var fmt = _uxPlay.CurrentVideoFormat;
-            TitleBarSessionText.Text = $"·  {dev}  ·  {fmt.Width}×{fmt.Height}";
+            baseLabel = $"·  {dev}  ·  {fmt.Width}×{fmt.Height}";
         }
         else
         {
-            TitleBarSessionText.Text = $"·  {dev}  ·  Audio-Only";
+            baseLabel = $"·  {dev}  ·  Audio-Only";
         }
+
+        TitleBarSessionText.Text = string.IsNullOrEmpty(_statusToastText)
+            ? baseLabel
+            : $"{baseLabel}  ·  {_statusToastText}";
         TitleBarSessionText.Visibility = Visibility.Visible;
     }
 
@@ -445,7 +731,7 @@ public sealed partial class MainWindow : Window
 
     private void SyncVideoHostBounds()
     {
-        if (!_isMirroring || _isAudioOnly || _isSettingsOpen)
+        if (!_isMirroring || _isAudioOnly || _isSettingsOpen || _isShortcutsOpen || _isHiddenInTray)
         {
             _videoHost.SetVisible(false);
             return;
@@ -483,7 +769,10 @@ public sealed partial class MainWindow : Window
             _settings.AspectFill,
             _isMiniMode,
             _isFullscreen,
-            _isAudioOnly);
+            _isAudioOnly,
+            _settings.AudioVolume,
+            _settings.AudioMuted);
+        RefreshTelemetryHud();
     }
 
     private void DisconnectActiveSession()
@@ -507,8 +796,76 @@ public sealed partial class MainWindow : Window
         _uxPlay.SetAspectMode(_settings.AspectFill);
         var fmt = _uxPlay.CurrentVideoFormat;
         _inputMapper.UpdateStreamFormat(fmt.Width, fmt.Height, fmt.RotationDegrees, _settings.AspectFill);
+        if (!_settings.AspectFill)
+        {
+            ApplyAutoFitAspectRatioIfEnabled();
+        }
         _settingsStore.Save(_settings);
         UpdateSidebarState();
+    }
+
+    private void OnVolumeChanged(double volume01)
+    {
+        _settings.AudioVolume = Math.Clamp(volume01, 0.0, 1.0);
+        if (_settings.AudioVolume > 0.01 && _settings.AudioMuted)
+        {
+            _settings.AudioMuted = false;
+        }
+        _uxPlay.SetVolume(_settings.AudioMuted ? 0.0 : _settings.AudioVolume);
+        _settingsStore.Save(_settings);
+        UpdateSidebarState();
+    }
+
+    private void ToggleMute()
+    {
+        _settings.AudioMuted = !_settings.AudioMuted;
+        _uxPlay.SetVolume(_settings.AudioMuted ? 0.0 : _settings.AudioVolume);
+        _settingsStore.Save(_settings);
+        UpdateSidebarState();
+    }
+
+    private async Task CaptureScreenshotAsync()
+    {
+        if (!_isMirroring || !_hasVideoStream || _isAudioOnly) return;
+
+        string picturesDir = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        if (string.IsNullOrWhiteSpace(picturesDir))
+        {
+            picturesDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        }
+        string outDir = Path.Combine(picturesDir, "BlankCast");
+        Directory.CreateDirectory(outDir);
+        string filePath = Path.Combine(outDir, $"BlankCast_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+
+        int rc = await Task.Run(() => _uxPlay.SaveScreenshotPng(filePath));
+        if (rc != 0 || !File.Exists(filePath))
+        {
+            _sidebarOverlay.SetScreenshotFeedback("Capture failed");
+            await Task.Delay(2000);
+            _sidebarOverlay.SetScreenshotFeedback(null);
+            return;
+        }
+
+        try
+        {
+            StorageFile storageFile = await StorageFile.GetFileFromPathAsync(filePath);
+            var pkg = new DataPackage();
+            pkg.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(storageFile));
+            Clipboard.SetContent(pkg);
+        }
+        catch (Exception ex)
+        {
+            App.WriteLog($"[SCREENSHOT] Clipboard copy skipped: {ex.Message}");
+        }
+
+        _sidebarOverlay.SetScreenshotFeedback("Saved PNG!");
+        _statusToastText = $"Saved {Path.GetFileName(filePath)}";
+        UpdateTitleBarSessionLabel();
+
+        await Task.Delay(2500);
+        _statusToastText = null;
+        UpdateTitleBarSessionLabel();
+        _sidebarOverlay.SetScreenshotFeedback(null);
     }
 
     private void ToggleMiniMode()
@@ -522,34 +879,62 @@ public sealed partial class MainWindow : Window
             ApplyCustomTitleBar(visible: true);
         }
 
+        if (_isMiniMode)
+        {
+            _settings.MiniWindowX = _appWindow.Position.X;
+            _settings.MiniWindowY = _appWindow.Position.Y;
+            _settings.MiniWindowWidth = _appWindow.Size.Width;
+            _settings.MiniWindowHeight = _appWindow.Size.Height;
+            _settingsStore.Save(_settings);
+        }
+
         _isMiniMode = !_isMiniMode;
         if (_appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsAlwaysOnTop = _isMiniMode;
         }
         _sidebarOverlay.SetAlwaysOnTop(_isMiniMode);
+        _edgeHandle.SetAlwaysOnTop(_isMiniMode);
 
         if (_isMiniMode)
         {
             var area = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            int miniW = 360;
-            int miniH = 740;
-            _appWindow.MoveAndResize(new RectInt32(
-                area.X + area.Width - miniW - 24,
-                area.Y + area.Height - miniH - 24,
-                miniW,
-                miniH));
+            if (_settings.MiniWindowX is not null && _settings.MiniWindowY is not null &&
+                _settings.MiniWindowWidth is not null && _settings.MiniWindowHeight is not null)
+            {
+                var restored = WindowGeometryHelper.ValidateRestoredBounds(
+                    _settings.MiniWindowX,
+                    _settings.MiniWindowY,
+                    _settings.MiniWindowWidth,
+                    _settings.MiniWindowHeight,
+                    area,
+                    360,
+                    740);
+                _appWindow.MoveAndResize(restored);
+            }
+            else
+            {
+                int miniW = 360;
+                int miniH = 740;
+                _appWindow.MoveAndResize(new RectInt32(
+                    area.X + area.Width - miniW - 24,
+                    area.Y + area.Height - miniH - 24,
+                    miniW,
+                    miniH));
+            }
+            ApplyAutoFitAspectRatioIfEnabled();
         }
         else
         {
             _appWindow.MoveAndResize(_savedNormalBounds);
+            ApplyAutoFitAspectRatioIfEnabled();
         }
 
         SyncVideoHostBounds();
         UpdateSidebarState();
         if (_sidebarOverlay.IsShown)
         {
-            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx());
+            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), IsReducedMotion());
         }
     }
 
@@ -569,12 +954,13 @@ public sealed partial class MainWindow : Window
             presenter.IsAlwaysOnTop = false;
         }
         _sidebarOverlay.SetAlwaysOnTop(_isFullscreen);
+        _edgeHandle.SetAlwaysOnTop(_isFullscreen);
 
         SyncVideoHostBounds();
         UpdateSidebarState();
         if (_sidebarOverlay.IsShown)
         {
-            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx());
+            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), IsReducedMotion());
         }
     }
 
@@ -591,9 +977,12 @@ public sealed partial class MainWindow : Window
 
     private void OpenSettings()
     {
+        _isShortcutsOpen = false;
+        ShortcutsOverlayControl.Visibility = Visibility.Collapsed;
         _isSettingsOpen = true;
         _sidebarAnimTimer.Stop();
         ResetSidebarImmediate();
+        _edgeHandle.HideImmediate();
         _videoHost.SetVisible(false);
         SettingsDrawerControl.LoadFrom(_settings);
         SettingsDrawerControl.Visibility = Visibility.Visible;
@@ -604,7 +993,30 @@ public sealed partial class MainWindow : Window
         _isSettingsOpen = false;
         SettingsDrawerControl.Visibility = Visibility.Collapsed;
         SyncVideoHostBounds();
-        if (_isMirroring && !_sidebarAnimTimer.IsEnabled)
+        if (_isMirroring && !_isShortcutsOpen && !_sidebarAnimTimer.IsEnabled)
+        {
+            _sidebarAnimTimer.Start();
+        }
+    }
+
+    private void OpenShortcuts()
+    {
+        _isSettingsOpen = false;
+        SettingsDrawerControl.Visibility = Visibility.Collapsed;
+        _isShortcutsOpen = true;
+        _sidebarAnimTimer.Stop();
+        ResetSidebarImmediate();
+        _edgeHandle.HideImmediate();
+        _videoHost.SetVisible(false);
+        ShortcutsOverlayControl.Visibility = Visibility.Visible;
+    }
+
+    private void CloseShortcuts()
+    {
+        _isShortcutsOpen = false;
+        ShortcutsOverlayControl.Visibility = Visibility.Collapsed;
+        SyncVideoHostBounds();
+        if (_isMirroring && !_isSettingsOpen && !_sidebarAnimTimer.IsEnabled)
         {
             _sidebarAnimTimer.Start();
         }
@@ -612,37 +1024,170 @@ public sealed partial class MainWindow : Window
 
     private void OnSettingsSaved(AppSettings updated)
     {
+        var previous = _settings;
         _settings = updated;
         _settingsStore.Save(_settings);
+
         _inputMapper.Enabled = _settings.PcControlEnabled;
         IdleViewControl.UpdateBroadcastInfo(_settings.BroadcastName, _settings.AirPlayPin);
+        ApplySystemServices();
+        _uxPlay.SetAudioOffsetMs(_settings.AudioOffsetMs);
+
+        bool needsRestart =
+            !string.Equals(previous.BroadcastName, _settings.BroadcastName, StringComparison.Ordinal) ||
+            !string.Equals(previous.AirPlayPin, _settings.AirPlayPin, StringComparison.Ordinal) ||
+            previous.Resolution != _settings.Resolution ||
+            previous.TargetFps != _settings.TargetFps ||
+            previous.DecoderPreference != _settings.DecoderPreference ||
+            previous.LowLatencyMode != _settings.LowLatencyMode ||
+            previous.EnableH265 != _settings.EnableH265;
+
         CloseSettings();
 
-        _uxPlay.Start(_settings);
+        if (needsRestart)
+        {
+            _uxPlay.Start(_settings);
+        }
+        else
+        {
+            ApplyAutoFitAspectRatioIfEnabled();
+            UpdateSidebarState();
+        }
+
+        if (_settings.AutoCheckUpdates && !previous.AutoCheckUpdates)
+        {
+            _ = RefreshUpdateBannerAsync();
+        }
+        else if (!_settings.AutoCheckUpdates)
+        {
+            IdleViewControl.SetUpdateAvailable(null);
+        }
+    }
+
+    private async Task RefreshUpdateBannerAsync()
+    {
+        var update = await UpdateCheckService.CheckForUpdateAsync();
+        DispatcherQueue.TryEnqueue(() => IdleViewControl.SetUpdateAvailable(update));
+    }
+
+    private static void OpenUrlInBrowser(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            App.WriteLog($"[UPDATE] Could not open release URL: {ex.Message}");
+        }
     }
 
     private void RootContainer_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.F11)
+        if (FocusManager.GetFocusedElement(Content?.XamlRoot) is TextBox)
+        {
+            if (e.Key == VirtualKey.Escape && _isSettingsOpen)
+            {
+                CloseSettings();
+                e.Handled = true;
+            }
+            return;
+        }
+
+        bool ctrl = (Win32Native.GetKeyState(0x11 /*VK_CONTROL*/) & 0x8000) != 0;
+        bool alt = (Win32Native.GetKeyState(0x12 /*VK_MENU*/) & 0x8000) != 0;
+        bool shift = (Win32Native.GetKeyState(0x10 /*VK_SHIFT*/) & 0x8000) != 0;
+
+        if (HandleShortcut((int)e.Key, ctrl, alt, shift))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private bool HandleShortcut(int vk, bool ctrl, bool alt, bool shift)
+    {
+        const int VkF1 = 0x70;
+        const int VkF11 = 0x7A;
+        const int VkEscape = 0x1B;
+        const int VkComma = 0xBC;
+        const int VkSlash = 0xBF;
+        const int VkA = 0x41;
+        const int VkD = 0x44;
+        const int VkM = 0x4D;
+        const int VkP = 0x50;
+        const int VkS = 0x53;
+        const int VkT = 0x54;
+
+        if (vk == VkEscape)
+        {
+            if (_isShortcutsOpen) { CloseShortcuts(); return true; }
+            if (_isSettingsOpen) { CloseSettings(); return true; }
+            if (_sidebarPinnedOpen) { _sidebarPinnedOpen = false; _sidebarTargetOpen = false; return true; }
+            if (_isFullscreen) { ToggleFullscreen(); return true; }
+            return false;
+        }
+
+        if (vk == VkF11)
         {
             ToggleFullscreen();
-            e.Handled = true;
+            return true;
         }
-        else if (e.Key == VirtualKey.T && (Win32Native.GetKeyState(0x12 /*VK_MENU*/) & 0x8000) != 0)
+
+        if (vk == VkF1 || (vk == VkSlash && shift && !ctrl && !alt))
+        {
+            if (_isShortcutsOpen) CloseShortcuts(); else OpenShortcuts();
+            return true;
+        }
+
+        if (alt && !ctrl && vk == VkT)
         {
             ToggleMiniMode();
-            e.Handled = true;
+            return true;
         }
-        else if ((int)e.Key == 188 /*VK_OEM_COMMA*/ && (Win32Native.GetKeyState(0x11 /*VK_CONTROL*/) & 0x8000) != 0)
+
+        if (alt && !ctrl && vk == VkS)
+        {
+            ToggleSidebarPinned();
+            return true;
+        }
+
+        if (ctrl && !alt && vk == VkComma)
         {
             if (_isSettingsOpen) CloseSettings(); else OpenSettings();
-            e.Handled = true;
+            return true;
         }
-        else if (e.Key == VirtualKey.Escape && _isSettingsOpen)
+
+        if (ctrl && !alt && vk == VkS && _isMirroring)
         {
-            CloseSettings();
-            e.Handled = true;
+            _ = CaptureScreenshotAsync();
+            return true;
         }
+
+        if (ctrl && !alt && vk == VkD && _isMirroring)
+        {
+            DisconnectActiveSession();
+            return true;
+        }
+
+        if (ctrl && !alt && vk == VkP && _isMirroring)
+        {
+            TogglePcControl();
+            return true;
+        }
+
+        if (ctrl && !alt && vk == VkA && _isMirroring)
+        {
+            ToggleAspectMode();
+            return true;
+        }
+
+        if (_isMirroring && ((ctrl && !alt && vk == VkM) || (!ctrl && !alt && !shift && vk == VkM && !_settings.PcControlEnabled)))
+        {
+            ToggleMute();
+            return true;
+        }
+
+        return false;
     }
 
     [DllImport("user32.dll")]
@@ -653,9 +1198,13 @@ public sealed partial class MainWindow : Window
 
     private void MainWindow_Closed(object sender, WindowEventArgs args)
     {
+        SaveCurrentWindowBounds();
         _networkTimer.Stop();
         _sidebarAnimTimer.Stop();
+        _telemetryTimer.Stop();
+        _edgeHandle.Close();
         _sidebarOverlay.Close();
+        _trayIcon.Dispose();
         _uxPlay.Dispose();
         _bleHid.Dispose();
         _videoHost.Dispose();

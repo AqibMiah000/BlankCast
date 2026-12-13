@@ -57,6 +57,15 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "==> Staging build/native/ bundle..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $NativeOutDir | Out-Null
+$ucrtBin = Join-Path $MsysRoot "ucrt64\bin"
+$gstPluginSrc = Join-Path $MsysRoot "ucrt64\lib\gstreamer-1.0"
+$gstPluginDst = Join-Path $NativeOutDir "gstreamer-1.0"
+New-Item -ItemType Directory -Force -Path $gstPluginDst | Out-Null
+
+# Purge stale DLLs and removed plugins from previous builds
+Get-ChildItem -Path $NativeOutDir -Filter "*.dll" -File -ErrorAction SilentlyContinue | Remove-Item -Force
+Get-ChildItem -Path $gstPluginDst -Filter "*.dll" -File -ErrorAction SilentlyContinue | Remove-Item -Force
+
 $binDir = Join-Path $CmakeBuildDir "bin"
 Copy-Item -Path (Join-Path $binDir "uxplay_core.dll") -Destination $NativeOutDir -Force
 if (Test-Path (Join-Path $binDir "test_uxplay_bridge.exe")) {
@@ -69,12 +78,7 @@ if (Test-Path (Join-Path $libDir "libuxplay_core.dll.a")) {
 }
 
 # Collect all UCRT64 DLL dependencies required by uxplay_core.dll + its GStreamer plugins
-$ucrtBin = Join-Path $MsysRoot "ucrt64\bin"
-$gstPluginSrc = Join-Path $MsysRoot "ucrt64\lib\gstreamer-1.0"
-$gstPluginDst = Join-Path $NativeOutDir "gstreamer-1.0"
-New-Item -ItemType Directory -Force -Path $gstPluginDst | Out-Null
-
-# Copy essential GStreamer plugins for BlankCast (D3D11/D3D12, WASAPI2, core, app, playback, videoparsersbad, libav, audioconvert/resample, volume)
+# Copy only essential GStreamer plugins for BlankCast (D3D11/D3D12, WASAPI2, core, app, videoparsersbad, libav, audioconvert/resample, volume, videoconvertscale, png)
 $pluginPrefixes = @(
     "libgstcoreelements",
     "libgstapp",
@@ -88,11 +92,7 @@ $pluginPrefixes = @(
     "libgstaudioresample",
     "libgstvolume",
     "libgstvideoconvertscale",
-    "libgstplayback",
-    "libgstautodetect",
-    "libgstrtp",
-    "libgstrtpmanager",
-    "libgsttypefindfunctions"
+    "libgstpng"
 )
 
 $copiedPlugins = New-Object System.Collections.Generic.List[string]

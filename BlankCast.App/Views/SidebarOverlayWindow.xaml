@@ -43,7 +43,7 @@
 
                 <!-- Controls & Settings -->
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="16">
+                    <StackPanel Spacing="14">
                         <StackPanel Spacing="8">
                             <TextBlock
                                 Text="DISPLAY"
@@ -53,9 +53,10 @@
 
                             <Button
                                 x:Name="AspectBtn"
-                                Content="Aspect: Fit"
+                                Content="Aspect: Fit (Ctrl+A)"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Toggle Aspect Fit or Fill"
                                 Style="{StaticResource OledIconButtonStyle}"
                                 Click="AspectBtn_Click" />
 
@@ -64,6 +65,7 @@
                                 Content="Always-on-Top Mini (Alt+T)"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Toggle Always-on-Top Mini Mode"
                                 Style="{StaticResource OledIconButtonStyle}"
                                 Click="MiniModeBtn_Click" />
 
@@ -72,6 +74,7 @@
                                 Content="Fullscreen (F11)"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Toggle Fullscreen"
                                 Style="{StaticResource OledIconButtonStyle}"
                                 Click="FullscreenBtn_Click" />
 
@@ -80,6 +83,7 @@
                                 Content="Audio-Only Clock"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Toggle Audio-Only OLED Clock Mode"
                                 Style="{StaticResource OledIconButtonStyle}"
                                 Click="AudioOnlyBtn_Click" />
                         </StackPanel>
@@ -87,24 +91,100 @@
                         <Rectangle Height="1" Fill="#1A1A1A" />
 
                         <StackPanel Spacing="8">
+                            <Grid>
+                                <TextBlock
+                                    Text="AUDIO"
+                                    FontSize="10"
+                                    CharacterSpacing="140"
+                                    Foreground="#8A8A8A"
+                                    VerticalAlignment="Center" />
+                                <TextBlock
+                                    x:Name="VolumePercentText"
+                                    Text="100%"
+                                    FontSize="11"
+                                    Foreground="#8A8A8A"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Button
+                                    x:Name="MuteBtn"
+                                    Grid.Column="0"
+                                    Padding="9,6"
+                                    ToolTipService.ToolTip="Mute / Unmute (M)"
+                                    AutomationProperties.Name="Toggle Audio Mute"
+                                    Style="{StaticResource OledIconButtonStyle}"
+                                    Click="MuteBtn_Click">
+                                    <FontIcon x:Name="MuteGlyph" Glyph="&#xE767;" FontSize="12" Foreground="#FFFFFF" />
+                                </Button>
+
+                                <Slider
+                                    x:Name="VolumeSlider"
+                                    Grid.Column="1"
+                                    Minimum="0"
+                                    Maximum="100"
+                                    StepFrequency="1"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Audio Volume"
+                                    ValueChanged="VolumeSlider_ValueChanged" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+
+                        <StackPanel Spacing="8">
                             <TextBlock
-                                Text="CONTROL &amp; RECEIVER"
+                                Text="CONTROL &amp; TOOLS"
                                 FontSize="10"
                                 CharacterSpacing="140"
                                 Foreground="#8A8A8A" />
 
                             <Button
                                 x:Name="PcControlBtn"
-                                Content="PC Control: On"
+                                Content="PC Control: On (Ctrl+P)"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Toggle PC Control Bluetooth HID"
                                 Style="{StaticResource OledIconButtonStyle}"
                                 Click="PcControlBtn_Click" />
+
+                            <Button
+                                x:Name="ScreenshotBtn"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Capture PNG Screenshot"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="ScreenshotBtn_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE722;" FontSize="12" Foreground="#FFFFFF" />
+                                    <TextBlock x:Name="ScreenshotBtnText" Text="Screenshot (Ctrl+S)" FontSize="12" Foreground="#FFFFFF" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                x:Name="ShortcutsBtn"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Keyboard Shortcuts"
+                                Style="{StaticResource OledIconButtonStyle}"
+                                Click="ShortcutsBtn_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="?" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" Width="12" TextAlignment="Center" />
+                                    <TextBlock Text="Shortcuts (?)" FontSize="12" Foreground="#FFFFFF" />
+                                </StackPanel>
+                            </Button>
 
                             <Button
                                 x:Name="SettingsBtn"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
+                                AutomationProperties.Name="Open Settings"
                                 Style="{StaticResource OledIconButtonStyle}"
                                 Click="SettingsBtn_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -113,6 +193,21 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
+
+                        <Border
+                            x:Name="TelemetryCard"
+                            Visibility="Collapsed"
+                            Background="#000000"
+                            BorderBrush="#1A1A1A"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,8">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="LIVE TELEMETRY" FontSize="9" CharacterSpacing="140" Foreground="#8A8A8A" />
+                                <TextBlock x:Name="TelemetryLine1" Text="0.0 FPS · D3D11" FontSize="11" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="TelemetryLine2" Text="Drops: 0 · WASAPI2" FontSize="10" Foreground="#8A8A8A" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 
@@ -120,8 +215,9 @@
                 <StackPanel Grid.Row="2" Spacing="8" Padding="0,16,0,0">
                     <Button
                         x:Name="DisconnectBtn"
-                        Content="Disconnect"
+                        Content="Disconnect (Ctrl+D)"
                         HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Disconnect iPhone"
                         Style="{StaticResource OledPrimaryButtonStyle}"
                         Click="DisconnectBtn_Click" />
                 </StackPanel>

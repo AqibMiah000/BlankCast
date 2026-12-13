@@ -130,6 +130,7 @@ bool WasapiAudioRenderer::BuildPipeline(uint8_t compression_type) {
     }
 
     appsrc_ = gst_bin_get_by_name(GST_BIN(pipeline_), "audio_source");
+    queue_ = gst_bin_get_by_name(GST_BIN(pipeline_), "audio_queue");
     volume_ = gst_bin_get_by_name(GST_BIN(pipeline_), "audio_volume");
     if (!appsrc_) {
         DestroyPipelineLocked();
@@ -139,6 +140,11 @@ bool WasapiAudioRenderer::BuildPipeline(uint8_t compression_type) {
     GstCaps* caps = gst_caps_from_string(caps_str);
     g_object_set(appsrc_, "caps", caps, nullptr);
     gst_caps_unref(caps);
+
+    if (queue_ && audio_delay_ms_ > 0) {
+        const guint64 min_time_ns = static_cast<guint64>(audio_delay_ms_) * 1000000ULL;
+        g_object_set(queue_, "min-threshold-time", min_time_ns, nullptr);
+    }
 
     if (volume_) {
         g_object_set(volume_, "volume", volume_level_, nullptr);
@@ -181,6 +187,10 @@ void WasapiAudioRenderer::DestroyPipelineLocked() {
     if (appsrc_) {
         gst_object_unref(appsrc_);
         appsrc_ = nullptr;
+    }
+    if (queue_) {
+        gst_object_unref(queue_);
+        queue_ = nullptr;
     }
     if (volume_) {
         gst_object_unref(volume_);
@@ -255,6 +265,15 @@ void WasapiAudioRenderer::SetVolume(double volume_0_to_1) {
     volume_level_ = std::clamp(volume_0_to_1, 0.0, 1.0);
     if (volume_) {
         g_object_set(volume_, "volume", volume_level_, nullptr);
+    }
+}
+
+void WasapiAudioRenderer::SetAudioDelayMs(int32_t delay_ms) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    audio_delay_ms_ = std::clamp(delay_ms, 0, 250);
+    if (queue_) {
+        const guint64 min_time_ns = static_cast<guint64>(audio_delay_ms_) * 1000000ULL;
+        g_object_set(queue_, "min-threshold-time", min_time_ns, nullptr);
     }
 }
 

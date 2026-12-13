@@ -106,6 +106,8 @@ BC_API void         BC_CALL bc_engine_set_window_handle(bc_engine_t* engine, uin
 BC_API void         BC_CALL bc_engine_set_aspect_mode(bc_engine_t* engine, bc_aspect_mode_t mode);
 BC_API void         BC_CALL bc_engine_set_audio_only(bc_engine_t* engine, bool audio_only);
 BC_API void         BC_CALL bc_engine_set_volume(bc_engine_t* engine, double volume_0_to_1);
+BC_API void         BC_CALL bc_engine_set_audio_offset_ms(bc_engine_t* engine, int32_t offset_ms);
+BC_API int32_t      BC_CALL bc_engine_save_screenshot_png(bc_engine_t* engine, const char* output_path_utf8);
 BC_API void         BC_CALL bc_engine_disconnect_client(bc_engine_t* engine);
 BC_API void         BC_CALL bc_engine_notify_window_resized(bc_engine_t* engine, int32_t width, int32_t height);
 BC_API int32_t      BC_CALL bc_engine_get_telemetry(bc_engine_t* engine, bc_telemetry_t* out_telemetry);

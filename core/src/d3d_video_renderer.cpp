@@ -1,6 +1,8 @@
 #include "d3d_video_renderer.h"
 
+#include <gst/app/gstappsink.h>
 #include <gst/video/video.h>
+#include <windows.h>
 
 #include <algorithm>
 #include <chrono>
@@ -172,9 +174,9 @@ bool D3DVideoRenderer::BuildPipelineWithSelection(bc_video_codec_t codec, const 
     launch += "queue name=video_queue max-size-buffers=2 max-size-bytes=0 max-size-time=0 leaky=downstream ! ";
     launch += sel.sink + " name=video_sink ";
     if (config_.low_latency_mode) {
-        launch += "sync=false async=false qos=false enable-last-sample=false ";
+        launch += "sync=false async=false qos=false enable-last-sample=true ";
     } else {
-        launch += "sync=true async=false max-lateness=16000000 qos=false enable-last-sample=false ";
+        launch += "sync=true async=false max-lateness=16000000 qos=false enable-last-sample=true ";
     }
     launch += (aspect_mode_ == BC_ASPECT_FIT) ? "force-aspect-ratio=true" : "force-aspect-ratio=false";
 
@@ -211,6 +213,11 @@ bool D3DVideoRenderer::BuildPipelineWithSelection(bc_video_codec_t codec, const 
     GstCaps* caps = gst_caps_from_string(caps_str);
     g_object_set(appsrc_, "caps", caps, nullptr);
     gst_caps_unref(caps);
+
+    if (video_delay_ms_ > 0) {
+        const guint64 min_time_ns = static_cast<guint64>(video_delay_ms_) * 1000000ULL;
+        g_object_set(input_queue_, "min-threshold-time", min_time_ns, nullptr);
+    }
 
     g_signal_connect(queue_, "overrun", G_CALLBACK(D3DVideoRenderer::OnQueueOverrun), this);
 
@@ -378,9 +385,10 @@ bool D3DVideoRenderer::PushNalUnit(const uint8_t* data,
         }
     }
 
-    // Only prune compressed packets under extreme Wi-Fi backlog (>= 30 frames),
+    // Only prune compressed packets under extreme Wi-Fi backlog (>= 30 frames + configured delay),
     // and auto-expire awaiting_idr_ after 150ms so a P-frame-only stream can never freeze.
-    if (input_depth >= 30 && !is_idr) {
+    const guint prune_threshold = 30u + static_cast<guint>(std::max(0, video_delay_ms_) / 16);
+    if (input_depth >= prune_threshold && !is_idr) {
         awaiting_idr_ = true;
         awaiting_idr_since_ns_ = now_ns;
         frames_dropped_pruned_.fetch_add(1, std::memory_order_relaxed);
@@ -482,6 +490,124 @@ void D3DVideoRenderer::SetAudioOnly(bool audio_only) {
         awaiting_idr_ = false;
         gst_element_set_state(pipeline_, GST_STATE_PLAYING);
     }
+}
+
+void D3DVideoRenderer::SetVideoDelayMs(int32_t delay_ms) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    video_delay_ms_ = std::clamp(delay_ms, 0, 250);
+    if (input_queue_) {
+        const guint64 min_time_ns = static_cast<guint64>(video_delay_ms_) * 1000000ULL;
+        g_object_set(input_queue_, "min-threshold-time", min_time_ns, nullptr);
+    }
+}
+
+int32_t D3DVideoRenderer::SaveScreenshotPng(const char* output_path_utf8) {
+    if (!output_path_utf8 || !*output_path_utf8) {
+        return -1;
+    }
+
+    GstSample* sample = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!videosink_) {
+            return -2;
+        }
+        g_object_get(videosink_, "last-sample", &sample, nullptr);
+    }
+
+    if (!sample) {
+        return -2;
+    }
+
+    GstBuffer* in_buf = gst_sample_get_buffer(sample);
+    GstCaps* in_caps = gst_sample_get_caps(sample);
+    if (!in_buf || !in_caps) {
+        gst_sample_unref(sample);
+        return -3;
+    }
+
+    std::string download_stage;
+    GstCapsFeatures* features = gst_caps_get_features(in_caps, 0);
+    if (features) {
+        if (gst_caps_features_contains(features, "memory:D3D11Memory") && HasElementFactory("d3d11download")) {
+            download_stage = "d3d11download ! ";
+        } else if (gst_caps_features_contains(features, "memory:D3D12Memory") && HasElementFactory("d3d12download")) {
+            download_stage = "d3d12download ! ";
+        }
+    }
+
+    const std::string launch =
+        "appsrc name=src format=time ! " + download_stage +
+        "videoconvert ! pngenc compression-level=3 ! appsink name=sink sync=false max-buffers=1";
+
+    GError* error = nullptr;
+    GstElement* enc_pipe = gst_parse_launch(launch.c_str(), &error);
+    if (error) {
+        Log(0, "Screenshot gst_parse_launch error: %s", error->message);
+        g_clear_error(&error);
+    }
+    if (!enc_pipe) {
+        gst_sample_unref(sample);
+        return -4;
+    }
+
+    GstElement* src = gst_bin_get_by_name(GST_BIN(enc_pipe), "src");
+    GstElement* sink = gst_bin_get_by_name(GST_BIN(enc_pipe), "sink");
+    if (!src || !sink) {
+        if (src) gst_object_unref(src);
+        if (sink) gst_object_unref(sink);
+        gst_object_unref(enc_pipe);
+        gst_sample_unref(sample);
+        return -5;
+    }
+
+    g_object_set(src, "caps", in_caps, nullptr);
+    if (gst_element_set_state(enc_pipe, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
+        gst_object_unref(src);
+        gst_object_unref(sink);
+        gst_element_set_state(enc_pipe, GST_STATE_NULL);
+        gst_object_unref(enc_pipe);
+        gst_sample_unref(sample);
+        return -6;
+    }
+
+    GstBuffer* pushed = gst_buffer_ref(in_buf);
+    GstFlowReturn flow = gst_app_src_push_buffer(GST_APP_SRC(src), pushed);
+    gst_app_src_end_of_stream(GST_APP_SRC(src));
+
+    GstSample* png_sample = (flow == GST_FLOW_OK)
+        ? gst_app_sink_try_pull_sample(GST_APP_SINK(sink), 3 * GST_SECOND)
+        : nullptr;
+
+    int32_t rc = -7;
+    if (png_sample) {
+        GstBuffer* png_buf = gst_sample_get_buffer(png_sample);
+        GstMapInfo map{};
+        if (png_buf && gst_buffer_map(png_buf, &map, GST_MAP_READ)) {
+            int wlen = MultiByteToWideChar(CP_UTF8, 0, output_path_utf8, -1, nullptr, 0);
+            if (wlen > 0) {
+                std::wstring wpath(static_cast<size_t>(wlen), L'\0');
+                MultiByteToWideChar(CP_UTF8, 0, output_path_utf8, -1, wpath.data(), wlen);
+                FILE* fp = _wfopen(wpath.c_str(), L"wb");
+                if (fp) {
+                    const size_t written = std::fwrite(map.data, 1, map.size, fp);
+                    std::fclose(fp);
+                    rc = (written == map.size) ? 0 : -8;
+                } else {
+                    rc = -9;
+                }
+            }
+            gst_buffer_unmap(png_buf, &map);
+        }
+        gst_sample_unref(png_sample);
+    }
+
+    gst_element_set_state(enc_pipe, GST_STATE_NULL);
+    gst_object_unref(src);
+    gst_object_unref(sink);
+    gst_object_unref(enc_pipe);
+    gst_sample_unref(sample);
+    return rc;
 }
 
 void D3DVideoRenderer::FillTelemetry(bc_telemetry_t& out) const {

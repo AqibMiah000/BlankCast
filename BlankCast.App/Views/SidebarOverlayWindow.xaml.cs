@@ -4,6 +4,7 @@ using BlankCast.App.Interop;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using WinRT.Interop;
@@ -16,12 +17,13 @@ namespace BlankCast.App.Views;
 /// </summary>
 public sealed partial class SidebarOverlayWindow : Window
 {
-    public const double SidebarWidthDips = 248.0;
+    public const double SidebarWidthDips = 256.0;
 
     private readonly IntPtr _ownerHwnd;
     private readonly AppWindow _appWindow;
     private readonly IntPtr _hwnd;
     private bool _activatedOnce;
+    private bool _suppressVolumeEvent;
     private RectInt32 _lastBounds;
     private byte _lastAlpha = 255;
 
@@ -35,6 +37,10 @@ public sealed partial class SidebarOverlayWindow : Window
     public event Action? ToggleFullscreenRequested;
     public event Action? ToggleAudioOnlyRequested;
     public event Action? OpenSettingsRequested;
+    public event Action? OpenShortcutsRequested;
+    public event Action? ScreenshotRequested;
+    public event Action? ToggleMuteRequested;
+    public event Action<double>? VolumeChanged;
 
     public SidebarOverlayWindow(IntPtr ownerHwnd)
     {
@@ -52,14 +58,16 @@ public sealed partial class SidebarOverlayWindow : Window
             presenter.IsMaximizable = false;
             presenter.IsAlwaysOnTop = false;
         }
-        _appWindow.IsShownInSwitchers = false;
 
         // Associate owner HWND so it floats cleanly above MainWindow without stealing taskbar presence
         Win32Native.SetWindowLongPtrW(_hwnd, -8 /*GWLP_HWNDPARENT*/, _ownerHwnd);
 
-        // Enable DWM layered alpha compositing for silky 60 FPS fade in/out
+        // Enable DWM layered alpha compositing + WS_EX_TOOLWINDOW (keeps out of Alt-Tab) for silky 60 FPS fade in/out
         long exStyle = Win32Native.GetWindowLongPtrW(_hwnd, Win32Native.GWL_EXSTYLE).ToInt64();
-        Win32Native.SetWindowLongPtrW(_hwnd, Win32Native.GWL_EXSTYLE, new IntPtr(exStyle | Win32Native.WS_EX_LAYERED));
+        Win32Native.SetWindowLongPtrW(
+            _hwnd,
+            Win32Native.GWL_EXSTYLE,
+            new IntPtr(exStyle | Win32Native.WS_EX_LAYERED | Win32Native.WS_EX_TOOLWINDOW));
         Win32Native.SetLayeredWindowAttributes(_hwnd, 0, 0, Win32Native.LWA_ALPHA);
         _lastAlpha = 0;
     }
@@ -79,12 +87,14 @@ public sealed partial class SidebarOverlayWindow : Window
         bool aspectFill,
         bool miniMode,
         bool fullscreen,
-        bool audioOnly)
+        bool audioOnly,
+        double volume01,
+        bool muted)
     {
         DeviceLabel.Text = string.IsNullOrWhiteSpace(deviceName) ? "iPhone" : deviceName;
         StreamInfoLabel.Text = string.IsNullOrWhiteSpace(streamInfo) ? "AirPlay Live" : streamInfo;
 
-        PcControlBtn.Content = pcControlEnabled ? "PC Control: On" : "PC Control: Off";
+        PcControlBtn.Content = pcControlEnabled ? "PC Control: On (Ctrl+P)" : "PC Control: Off (Ctrl+P)";
         PcControlBtn.Background = pcControlEnabled
             ? new SolidColorBrush(Colors.White)
             : new SolidColorBrush(Colors.Transparent);
@@ -92,13 +102,53 @@ public sealed partial class SidebarOverlayWindow : Window
             ? new SolidColorBrush(Colors.Black)
             : new SolidColorBrush(Colors.White);
 
-        AspectBtn.Content = aspectFill ? "Aspect: Fill" : "Aspect: Fit";
+        AspectBtn.Content = aspectFill ? "Aspect: Fill (Ctrl+A)" : "Aspect: Fit (Ctrl+A)";
         MiniModeBtn.Content = miniMode ? "Exit Mini Mode (Alt+T)" : "Always-on-Top Mini (Alt+T)";
         FullscreenBtn.Content = fullscreen ? "Exit Fullscreen (F11)" : "Fullscreen (F11)";
         AudioOnlyBtn.Content = audioOnly ? "Video Mode" : "Audio-Only Clock";
+
+        int pct = (int)Math.Round(Math.Clamp(volume01, 0.0, 1.0) * 100.0);
+        _suppressVolumeEvent = true;
+        VolumeSlider.Value = pct;
+        _suppressVolumeEvent = false;
+        VolumePercentText.Text = muted ? "Muted" : $"{pct}%";
+
+        MuteGlyph.Glyph = muted ? "\uE74F" : "\uE767";
+        MuteBtn.Background = muted
+            ? new SolidColorBrush(Colors.White)
+            : new SolidColorBrush(Colors.Transparent);
+        MuteGlyph.Foreground = muted
+            ? new SolidColorBrush(Colors.Black)
+            : new SolidColorBrush(Colors.White);
     }
 
-    public void SetPresentation(double progress01, double dpiScale, int topOffsetPx)
+    public void UpdateTelemetry(TelemetrySnapshot? snapshot, bool showTelemetry)
+    {
+        if (!showTelemetry || snapshot is null)
+        {
+            TelemetryCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        TelemetryCard.Visibility = Visibility.Visible;
+        string dec = string.IsNullOrWhiteSpace(snapshot.ActiveDecoder)
+            ? "idle"
+            : snapshot.ActiveDecoder.Split(' ')[0];
+        string sink = string.IsNullOrWhiteSpace(snapshot.ActiveAudioSink)
+            ? "none"
+            : snapshot.ActiveAudioSink;
+        TelemetryLine1.Text = $"{snapshot.EstimatedFps:F1} FPS · {dec}";
+        TelemetryLine2.Text = $"Drops: {snapshot.FramesDroppedPruned} · {sink}";
+    }
+
+    public void SetScreenshotFeedback(string? message)
+    {
+        ScreenshotBtnText.Text = string.IsNullOrWhiteSpace(message)
+            ? "Screenshot (Ctrl+S)"
+            : message;
+    }
+
+    public void SetPresentation(double progress01, double dpiScale, int topOffsetPx, bool reducedMotion = false)
     {
         double clamped = Math.Clamp(progress01, 0.0, 1.0);
         if (clamped <= 0.005)
@@ -140,9 +190,9 @@ public sealed partial class SidebarOverlayWindow : Window
             IsShown = true;
         }
 
-        // Cubic ease-out for alpha and horizontal slide
+        // Cubic ease-out for alpha and horizontal slide (respecting Windows Reduced Motion)
         double inv = 1.0 - clamped;
-        double eased = 1.0 - (inv * inv * inv);
+        double eased = reducedMotion ? clamped : 1.0 - (inv * inv * inv);
         byte alpha = (byte)Math.Round(eased * 246.0);
         if (alpha != _lastAlpha)
         {
@@ -150,7 +200,7 @@ public sealed partial class SidebarOverlayWindow : Window
             Win32Native.SetLayeredWindowAttributes(_hwnd, 0, alpha, Win32Native.LWA_ALPHA);
         }
 
-        SlideTransform.X = (1.0 - eased) * 24.0;
+        SlideTransform.X = reducedMotion ? 0.0 : (1.0 - eased) * 24.0;
     }
 
     public void HideImmediate()
@@ -175,4 +225,13 @@ public sealed partial class SidebarOverlayWindow : Window
     private void FullscreenBtn_Click(object sender, RoutedEventArgs e) => ToggleFullscreenRequested?.Invoke();
     private void AudioOnlyBtn_Click(object sender, RoutedEventArgs e) => ToggleAudioOnlyRequested?.Invoke();
     private void SettingsBtn_Click(object sender, RoutedEventArgs e) => OpenSettingsRequested?.Invoke();
+    private void ShortcutsBtn_Click(object sender, RoutedEventArgs e) => OpenShortcutsRequested?.Invoke();
+    private void ScreenshotBtn_Click(object sender, RoutedEventArgs e) => ScreenshotRequested?.Invoke();
+    private void MuteBtn_Click(object sender, RoutedEventArgs e) => ToggleMuteRequested?.Invoke();
+
+    private void VolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_suppressVolumeEvent) return;
+        VolumeChanged?.Invoke(Math.Clamp(e.NewValue / 100.0, 0.0, 1.0));
+    }
 }

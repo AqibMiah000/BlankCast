@@ -7,6 +7,7 @@ extern "C" {
 #include "dnssd.h"
 #include "stream.h"
 #include "raop_ntp.h"
+const char* bc_dnssd_active_backend_name(const dnssd_t* dnssd_public);
 }
 
 #include <winsock2.h>
@@ -15,6 +16,7 @@ extern "C" {
 #include <windows.h>
 #include <mmsystem.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -44,6 +46,7 @@ struct bc_engine_s {
     std::atomic<int32_t> open_connections{0};
     std::atomic<bool> audio_only{false};
     std::atomic<bool> high_perf_acquired{false};
+    std::atomic<int32_t> audio_offset_ms{0};
 
     std::mutex state_mutex;
     std::string connected_device_name;
@@ -732,48 +735,52 @@ BC_API int32_t BC_CALL bc_engine_start(bc_engine_t* engine) {
 
     engine->running.store(true);
 
-#ifdef EXTERNAL_DNS_SD
-    // Poll external DNS-SD file descriptors when linked against Apple Bonjour SDK
-    engine->dnssd_poll_thread = std::thread([engine]() {
-        while (!engine->stop_requested.load()) {
-            if (engine->dnssd) {
-                const int fd_raop = dnssd_get_service_fd(engine->dnssd, DNSSD_SERVICE_RAOP);
-                const int fd_ap = dnssd_get_service_fd(engine->dnssd, DNSSD_SERVICE_AIRPLAY);
-                if (fd_raop < 0 && fd_ap < 0) {
-                    Sleep(250);
-                    continue;
-                }
-                fd_set readfds;
-                FD_ZERO(&readfds);
-                int maxfd = 0;
-                if (fd_raop >= 0) {
-                    FD_SET(static_cast<SOCKET>(fd_raop), &readfds);
-                    if (fd_raop > maxfd) maxfd = fd_raop;
-                }
-                if (fd_ap >= 0) {
-                    FD_SET(static_cast<SOCKET>(fd_ap), &readfds);
-                    if (fd_ap > maxfd) maxfd = fd_ap;
-                }
-                timeval tv{0, 200000};
-                int sel = select(maxfd + 1, &readfds, nullptr, nullptr, &tv);
-                if (sel > 0) {
-                    if (fd_raop >= 0 && FD_ISSET(static_cast<SOCKET>(fd_raop), &readfds)) {
-                        dnssd_process_service(engine->dnssd, DNSSD_SERVICE_RAOP);
+    // Start fd polling thread only if active DNS-SD backend (Bonjour) exposes socket FDs
+    if (dnssd_get_service_fd(engine->dnssd, DNSSD_SERVICE_RAOP) >= 0 ||
+        dnssd_get_service_fd(engine->dnssd, DNSSD_SERVICE_AIRPLAY) >= 0) {
+        engine->dnssd_poll_thread = std::thread([engine]() {
+            while (!engine->stop_requested.load()) {
+                if (engine->dnssd) {
+                    const int fd_raop = dnssd_get_service_fd(engine->dnssd, DNSSD_SERVICE_RAOP);
+                    const int fd_ap = dnssd_get_service_fd(engine->dnssd, DNSSD_SERVICE_AIRPLAY);
+                    if (fd_raop < 0 && fd_ap < 0) {
+                        Sleep(250);
+                        continue;
                     }
-                    if (fd_ap >= 0 && FD_ISSET(static_cast<SOCKET>(fd_ap), &readfds)) {
-                        dnssd_process_service(engine->dnssd, DNSSD_SERVICE_AIRPLAY);
+                    fd_set readfds;
+                    FD_ZERO(&readfds);
+                    int maxfd = 0;
+                    if (fd_raop >= 0) {
+                        FD_SET(static_cast<SOCKET>(fd_raop), &readfds);
+                        if (fd_raop > maxfd) maxfd = fd_raop;
                     }
+                    if (fd_ap >= 0) {
+                        FD_SET(static_cast<SOCKET>(fd_ap), &readfds);
+                        if (fd_ap > maxfd) maxfd = fd_ap;
+                    }
+                    timeval tv{0, 200000};
+                    int sel = select(maxfd + 1, &readfds, nullptr, nullptr, &tv);
+                    if (sel > 0) {
+                        if (fd_raop >= 0 && FD_ISSET(static_cast<SOCKET>(fd_raop), &readfds)) {
+                            dnssd_process_service(engine->dnssd, DNSSD_SERVICE_RAOP);
+                        }
+                        if (fd_ap >= 0 && FD_ISSET(static_cast<SOCKET>(fd_ap), &readfds)) {
+                            dnssd_process_service(engine->dnssd, DNSSD_SERVICE_AIRPLAY);
+                        }
+                    }
+                } else {
+                    Sleep(200);
                 }
-            } else {
-                Sleep(200);
             }
-        }
-    });
-#endif
+        });
+    }
 
-    char info[128];
-    std::snprintf(info, sizeof(info), "Advertising '%s' on RAOP:%u AirPlay:%u",
-                  engine->server_name.c_str(), raop_port, airplay_port);
+    char info[192];
+    std::snprintf(info, sizeof(info), "Advertising '%s' on RAOP:%u AirPlay:%u via %s",
+                  engine->server_name.c_str(),
+                  raop_port,
+                  airplay_port,
+                  bc_dnssd_active_backend_name(engine->dnssd));
     EmitLog(engine, 2, info);
     EmitState(engine, BC_STATE_IDLE, "", info);
     return 0;
@@ -859,6 +866,30 @@ BC_API void BC_CALL bc_engine_set_volume(bc_engine_t* engine, double volume_0_to
     engine->audio.SetVolume(volume_0_to_1);
 }
 
+BC_API void BC_CALL bc_engine_set_audio_offset_ms(bc_engine_t* engine, int32_t offset_ms) {
+    if (!engine) return;
+    const int32_t clamped = std::clamp(offset_ms, -250, 250);
+    engine->audio_offset_ms.store(clamped, std::memory_order_release);
+    if (clamped >= 0) {
+        engine->audio.SetAudioDelayMs(clamped);
+        engine->video.SetVideoDelayMs(0);
+        if (engine->raop) {
+            raop_set_plist(engine->raop, "audio_delay_micros", clamped * 1000);
+        }
+    } else {
+        engine->audio.SetAudioDelayMs(0);
+        engine->video.SetVideoDelayMs(-clamped);
+        if (engine->raop) {
+            raop_set_plist(engine->raop, "audio_delay_micros", 0);
+        }
+    }
+}
+
+BC_API int32_t BC_CALL bc_engine_save_screenshot_png(bc_engine_t* engine, const char* output_path_utf8) {
+    if (!engine || !output_path_utf8) return -1;
+    return engine->video.SaveScreenshotPng(output_path_utf8);
+}
+
 BC_API void BC_CALL bc_engine_disconnect_client(bc_engine_t* engine) {
     if (!engine || !engine->raop) return;
     raop_remove_known_connections(engine->raop);
@@ -896,13 +927,16 @@ BC_API int32_t BC_CALL bc_probe_gstreamer_capabilities(char* out_json, int32_t c
     const bool wasapi = blankcast::D3DVideoRenderer::HasElementFactory("wasapisink");
     const bool aac = blankcast::D3DVideoRenderer::HasElementFactory("avdec_aac");
     const bool alac = blankcast::D3DVideoRenderer::HasElementFactory("avdec_alac");
+    const bool pngenc = blankcast::D3DVideoRenderer::HasElementFactory("pngenc");
+    const bool d3d11dl = blankcast::D3DVideoRenderer::HasElementFactory("d3d11download");
 
     int written = std::snprintf(
         out_json,
         static_cast<size_t>(capacity),
         "{\"gst_init\":%s,\"d3d11h264dec\":%s,\"d3d11h265dec\":%s,\"d3d11videosink\":%s,"
         "\"d3d12h264dec\":%s,\"d3d12h265dec\":%s,\"d3d12videosink\":%s,"
-        "\"wasapi2sink\":%s,\"wasapisink\":%s,\"avdec_aac\":%s,\"avdec_alac\":%s}",
+        "\"wasapi2sink\":%s,\"wasapisink\":%s,\"avdec_aac\":%s,\"avdec_alac\":%s,"
+        "\"pngenc\":%s,\"d3d11download\":%s}",
         g_gst_initialized ? "true" : "false",
         d3d11_dec_264 ? "true" : "false",
         d3d11_dec_265 ? "true" : "false",
@@ -913,7 +947,9 @@ BC_API int32_t BC_CALL bc_probe_gstreamer_capabilities(char* out_json, int32_t c
         wasapi2 ? "true" : "false",
         wasapi ? "true" : "false",
         aac ? "true" : "false",
-        alac ? "true" : "false");
+        alac ? "true" : "false",
+        pngenc ? "true" : "false",
+        d3d11dl ? "true" : "false");
 
     return (written > 0 && written < capacity) ? 0 : -2;
 }

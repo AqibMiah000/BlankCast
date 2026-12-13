@@ -36,16 +36,39 @@
                 </Border>
             </StackPanel>
 
-            <Button
-                x:Name="SettingsButton"
-                HorizontalAlignment="Right"
-                Style="{StaticResource OledIconButtonStyle}"
-                Click="SettingsButton_Click">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE713;" FontSize="13" Foreground="#FFFFFF" />
-                    <TextBlock Text="Settings" FontSize="12" Foreground="#FFFFFF" />
-                </StackPanel>
-            </Button>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button
+                    x:Name="UpdatePillButton"
+                    Visibility="Collapsed"
+                    Style="{StaticResource OledPillButtonStyle}"
+                    AutomationProperties.Name="Update Available"
+                    AutomationProperties.HelpText="Opens the latest BlankCast release page on GitHub"
+                    Click="UpdatePillButton_Click">
+                    <TextBlock x:Name="UpdatePillText" Text="Update" FontSize="11" Foreground="#FFFFFF" />
+                </Button>
+
+                <Button
+                    x:Name="ShortcutsButton"
+                    Style="{StaticResource OledIconButtonStyle}"
+                    ToolTipService.ToolTip="Keyboard Shortcuts (?)"
+                    AutomationProperties.Name="Keyboard Shortcuts"
+                    AutomationProperties.HelpText="Show keyboard shortcuts reference"
+                    Click="ShortcutsButton_Click">
+                    <TextBlock Text="?" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" Width="12" TextAlignment="Center" />
+                </Button>
+
+                <Button
+                    x:Name="SettingsButton"
+                    Style="{StaticResource OledIconButtonStyle}"
+                    AutomationProperties.Name="Settings"
+                    AutomationProperties.HelpText="Open receiver, video, audio, and background settings"
+                    Click="SettingsButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE713;" FontSize="13" Foreground="#FFFFFF" />
+                        <TextBlock Text="Settings" FontSize="12" Foreground="#FFFFFF" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- Center Minimalist Connection Prompt -->
@@ -135,6 +158,7 @@
                 <Button
                     x:Name="BlePillButton"
                     Style="{StaticResource OledPillButtonStyle}"
+                    AutomationProperties.Name="PC Control Bluetooth HID Status"
                     Click="BlePillButton_Click">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Ellipse x:Name="BleDot" Width="7" Height="7" Fill="#8A8A8A" />

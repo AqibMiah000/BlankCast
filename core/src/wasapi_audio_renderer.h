@@ -28,6 +28,7 @@ public:
 
     bool PushAudioPacket(const uint8_t* data, int32_t len, uint8_t compression_type, uint64_t pts_ns);
     void SetVolume(double volume_0_to_1);
+    void SetAudioDelayMs(int32_t delay_ms);
     std::string ActiveSinkName() const;
 
 private:
@@ -45,6 +46,7 @@ private:
 
     GstElement* pipeline_ = nullptr;
     GstElement* appsrc_ = nullptr;
+    GstElement* queue_ = nullptr;
     GstElement* volume_ = nullptr;
     GstBus* bus_ = nullptr;
     guint bus_watch_id_ = 0;
@@ -52,6 +54,7 @@ private:
     uint8_t active_ct_ = 0;
     std::string active_sink_name_ = "none";
     double volume_level_ = 1.0;
+    int32_t audio_delay_ms_ = 0;
     bool first_packet_pushed_ = false;
     uint64_t first_pts_ns_ = 0;
 };

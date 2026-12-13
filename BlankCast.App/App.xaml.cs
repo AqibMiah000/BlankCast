@@ -50,8 +50,22 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        WriteLog("BlankCast starting...");
-        _mainWindow = new MainWindow();
-        _mainWindow.Activate();
+        bool startInBackground = false;
+        foreach (string arg in Environment.GetCommandLineArgs())
+        {
+            if (string.Equals(arg, "--background", StringComparison.OrdinalIgnoreCase))
+            {
+                startInBackground = true;
+                break;
+            }
+        }
+
+        WriteLog($"BlankCast starting... (background={startInBackground})");
+        var window = new MainWindow(startInBackground);
+        _mainWindow = window;
+        if (!window.StartHiddenInTray)
+        {
+            _mainWindow.Activate();
+        }
     }
 }

@@ -30,6 +30,7 @@ public sealed class NativeVideoHost : IDisposable
     public event Action<int, int>? Resized;
     public event Action<double, double>? PointerActivity;
     public event Action? DragWindowRequested;
+    public event Func<int, bool, bool, bool, bool>? AppShortcutRequested;
 
     public NativeVideoHost(IntPtr parentHwnd, ViewportInputMapper inputMapper)
     {
@@ -184,6 +185,13 @@ public sealed class NativeVideoHost : IDisposable
             case Win32Native.WM_SYSKEYDOWN:
             {
                 int vk = (int)(wParam.ToInt64() & 0xFF);
+                bool ctrl = IsKeyDown(0x11);
+                bool alt = IsKeyDown(0x12);
+                bool shift = IsKeyDown(0x10);
+                if (AppShortcutRequested is not null && AppShortcutRequested.Invoke(vk, ctrl, alt, shift))
+                {
+                    return IntPtr.Zero;
+                }
                 ForwardKey(vk, isKeyDown: true);
                 return IntPtr.Zero;
             }

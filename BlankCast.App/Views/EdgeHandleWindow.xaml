@@ -1,0 +1,16 @@
+<Window
+    x:Class="BlankCast.App.Views.EdgeHandleWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="Transparent">
+        <Border
+            Width="3"
+            Height="36"
+            CornerRadius="2"
+            Background="#FFFFFF"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Center"
+            Margin="0,0,3,0" />
+    </Grid>
+</Window>

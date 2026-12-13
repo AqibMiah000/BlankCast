@@ -6,6 +6,12 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>BlankCast.App</RootNamespace>
     <AssemblyName>BlankCast.App</AssemblyName>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <Product>BlankCast</Product>
+    <Description>Ultra-low-latency Windows AirPlay Receiver &amp; BLE HID Controller</Description>
+    <ApplicationIcon>Assets\blankcast.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
@@ -27,6 +33,9 @@
 
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
+    <Content Include="Assets\blankcast.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <!-- Copy staged native uxplay_core.dll + GStreamer/UCRT64 runtime into $(OutDir)native\ -->
@@ -39,6 +48,7 @@
       <NativeFiles Include="$(NativeStagingDir)\**\*.*" />
     </ItemGroup>
     <Message Importance="high" Text="BlankCast: Copying native engine from $(NativeStagingDir) to $(NativeTargetDir)" Condition="Exists('$(NativeStagingDir)\uxplay_core.dll')" />
+    <RemoveDir Directories="$(NativeTargetDir)" Condition="Exists('$(NativeTargetDir)')" />
     <Copy SourceFiles="@(NativeFiles)" DestinationFiles="@(NativeFiles->'$(NativeTargetDir)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" Condition="Exists('$(NativeStagingDir)\uxplay_core.dll')" />
   </Target>
 

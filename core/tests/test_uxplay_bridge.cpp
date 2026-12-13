@@ -68,6 +68,8 @@ int main() {
     assert(caps_str.find("\"wasapi2sink\":true") != std::string::npos);
     assert(caps_str.find("\"avdec_aac\":true") != std::string::npos);
     assert(caps_str.find("\"avdec_alac\":true") != std::string::npos);
+    assert(caps_str.find("\"pngenc\":true") != std::string::npos);
+    assert(caps_str.find("\"d3d11download\":true") != std::string::npos);
 
     // 2. Verify NAL IDR / parameter-set detection for adaptive queue pruning
     const uint8_t h264_idr[] = {0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84};
@@ -129,6 +131,10 @@ int main() {
     bc_engine_set_audio_only(engine, true);
     bc_engine_set_audio_only(engine, false);
     bc_engine_set_volume(engine, 0.85);
+    bc_engine_set_audio_offset_ms(engine, 50);
+    bc_engine_set_audio_offset_ms(engine, -50);
+    bc_engine_set_audio_offset_ms(engine, 0);
+    assert(bc_engine_save_screenshot_png(engine, "unused.png") != 0);
 
     bc_telemetry_t telem{};
     assert(bc_engine_get_telemetry(engine, &telem) == 0);

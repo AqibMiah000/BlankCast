@@ -1,0 +1,107 @@
+<UserControl
+    x:Class="BlankCast.App.Views.ShortcutsOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Background="#CC000000">
+        <Grid Background="Transparent" PointerPressed="Scrim_PointerPressed" />
+
+        <Border
+            Width="440"
+            MaxHeight="560"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="#0A0A0A"
+            BorderBrush="#1A1A1A"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="24">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,16">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="ACCESSIBILITY &amp; NAVIGATION" FontSize="10" CharacterSpacing="160" Foreground="#8A8A8A" />
+                        <TextBlock Text="Keyboard Shortcuts" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                    </StackPanel>
+
+                    <Button
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        AutomationProperties.Name="Close Keyboard Shortcuts"
+                        Style="{StaticResource OledIconButtonStyle}"
+                        Click="CloseButton_Click">
+                        <FontIcon Glyph="&#xE711;" FontSize="12" Foreground="#FFFFFF" />
+                    </Button>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="10">
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Toggle Sidebar Controls" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Alt + S" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Capture PNG Screenshot" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Ctrl + S" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Toggle Mute Audio" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="M  /  Ctrl + M" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Always-on-Top Mini Mode" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Alt + T" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Fullscreen" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="F11" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Toggle Aspect Fit / Fill" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Ctrl + A" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Toggle PC Control (BLE HID)" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Ctrl + P" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Disconnect Active Device" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Ctrl + D" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Open Settings" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Ctrl + ," FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Rectangle Height="1" Fill="#1A1A1A" />
+                        <Grid Padding="0,2">
+                            <TextBlock Text="Close Overlays / Exit Fullscreen" FontSize="12" Foreground="#FFFFFF" />
+                            <TextBlock Text="Esc" FontSize="12" Foreground="#8A8A8A" HorizontalAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Button
+                    Grid.Row="2"
+                    Margin="0,18,0,0"
+                    Content="Close"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Close"
+                    Style="{StaticResource OledPrimaryButtonStyle}"
+                    Click="CloseButton_Click" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

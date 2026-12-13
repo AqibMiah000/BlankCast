@@ -40,6 +40,7 @@
             <views:IdleView x:Name="IdleViewControl" Visibility="Visible" />
             <views:MirroringView x:Name="MirroringViewControl" Visibility="Collapsed" />
             <views:SettingsDrawer x:Name="SettingsDrawerControl" Visibility="Collapsed" />
+            <views:ShortcutsOverlay x:Name="ShortcutsOverlayControl" Visibility="Collapsed" />
         </Grid>
     </Grid>
 </Window>
