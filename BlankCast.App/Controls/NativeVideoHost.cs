@@ -24,6 +24,7 @@ public sealed class NativeVideoHost : IDisposable
     private bool _visible;
     private int _widthPx;
     private int _heightPx;
+    private int _cornerRadiusPx;
 
     public IntPtr Handle => _childHwnd;
 
@@ -78,10 +79,25 @@ public sealed class NativeVideoHost : IDisposable
                      (visible ? Win32Native.SWP_SHOWWINDOW : Win32Native.SWP_HIDEWINDOW);
 
         Win32Native.SetWindowPos(_childHwnd, IntPtr.Zero, xPx, yPx, _widthPx, _heightPx, flags);
+        Win32Native.ApplyRoundedWindowRegion(_childHwnd, _widthPx, _heightPx, _cornerRadiusPx);
 
         double dpiScale = GetDpiScale();
         _inputMapper.UpdateViewport(_widthPx, _heightPx, dpiScale);
         Resized?.Invoke(_widthPx, _heightPx);
+    }
+
+    public void SetCornerRadius(int radiusPx)
+    {
+        int clamped = Math.Max(0, radiusPx);
+        if (_cornerRadiusPx == clamped && _childHwnd != IntPtr.Zero)
+        {
+            return;
+        }
+        _cornerRadiusPx = clamped;
+        if (_childHwnd != IntPtr.Zero && _widthPx > 0 && _heightPx > 0)
+        {
+            Win32Native.ApplyRoundedWindowRegion(_childHwnd, _widthPx, _heightPx, _cornerRadiusPx);
+        }
     }
 
     public void SetVisible(bool visible)
@@ -119,6 +135,7 @@ public sealed class NativeVideoHost : IDisposable
                 {
                     _widthPx = w;
                     _heightPx = h;
+                    Win32Native.ApplyRoundedWindowRegion(hWnd, w, h, _cornerRadiusPx);
                     _inputMapper.UpdateViewport(w, h, GetDpiScale());
                     Resized?.Invoke(w, h);
                 }

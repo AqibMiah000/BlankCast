@@ -65,4 +65,54 @@ public sealed class WindowGeometryHelperTests
         Assert.Equal(1060, restored.Width);
         Assert.Equal(700, restored.Height);
     }
+
+    [Fact]
+    public void ComputeSidebarBounds_SpaceOnRight_DocksOutsideRightWithoutOverlap()
+    {
+        var owner = new RectInt32(200, 100, 420, 820);
+        var (bounds, side) = WindowGeometryHelper.ComputeSidebarBounds(
+            owner,
+            WorkArea,
+            sidebarWidthPx: 256,
+            gapPx: 8,
+            topOffsetPx: 34,
+            isFullscreen: false);
+
+        Assert.Equal(SidebarDockSide.OutsideRight, side);
+        Assert.Equal(owner.X + owner.Width + 8, bounds.X);
+        Assert.True(bounds.X >= owner.X + owner.Width);
+    }
+
+    [Fact]
+    public void ComputeSidebarBounds_OwnerAtRightEdge_DocksOutsideLeftWithoutOverlap()
+    {
+        var owner = new RectInt32(1500, 100, 410, 820);
+        var (bounds, side) = WindowGeometryHelper.ComputeSidebarBounds(
+            owner,
+            WorkArea,
+            sidebarWidthPx: 256,
+            gapPx: 8,
+            topOffsetPx: 34,
+            isFullscreen: false);
+
+        Assert.Equal(SidebarDockSide.OutsideLeft, side);
+        Assert.Equal(owner.X - 8 - 256, bounds.X);
+        Assert.True(bounds.X + bounds.Width <= owner.X);
+    }
+
+    [Fact]
+    public void ComputeSidebarBounds_Fullscreen_DocksInsideRight()
+    {
+        var owner = new RectInt32(0, 0, 1920, 1080);
+        var (bounds, side) = WindowGeometryHelper.ComputeSidebarBounds(
+            owner,
+            WorkArea,
+            sidebarWidthPx: 256,
+            gapPx: 8,
+            topOffsetPx: 0,
+            isFullscreen: true);
+
+        Assert.Equal(SidebarDockSide.InsideRight, side);
+        Assert.Equal(1920 - 256, bounds.X);
+    }
 }

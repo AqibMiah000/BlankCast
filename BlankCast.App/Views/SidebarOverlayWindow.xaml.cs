@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using BlankCast.App.Interop;
+using BlankCast.App.Services;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -12,12 +13,13 @@ using WinRT.Interop;
 namespace BlankCast.App.Views;
 
 /// <summary>
-/// Hardware-composited, hover-activated right-edge sidebar overlay window.
-/// Uses WS_EX_LAYERED alpha + TranslateTransform slide driven by a 60Hz cursor hysteresis loop.
+/// Hardware-composited, hover-activated outward right-docked sidebar overlay window.
+/// Floats beside the mirrored iPhone window so the entire phone screen stays visible.
 /// </summary>
 public sealed partial class SidebarOverlayWindow : Window
 {
     public const double SidebarWidthDips = 256.0;
+    public const double DockGapDips = 8.0;
 
     private readonly IntPtr _ownerHwnd;
     private readonly AppWindow _appWindow;
@@ -29,6 +31,8 @@ public sealed partial class SidebarOverlayWindow : Window
 
     public IntPtr Handle => _hwnd;
     public bool IsShown { get; private set; }
+    public RectInt32 CurrentBounds => _lastBounds;
+    public SidebarDockSide CurrentDockSide { get; private set; } = SidebarDockSide.OutsideRight;
 
     public event Action? DisconnectRequested;
     public event Action? TogglePcControlRequested;
@@ -148,7 +152,7 @@ public sealed partial class SidebarOverlayWindow : Window
             : message;
     }
 
-    public void SetPresentation(double progress01, double dpiScale, int topOffsetPx, bool reducedMotion = false)
+    public void SetPresentation(double progress01, double dpiScale, int topOffsetPx, bool isFullscreen = false, bool reducedMotion = false)
     {
         double clamped = Math.Clamp(progress01, 0.0, 1.0);
         if (clamped <= 0.005)
@@ -157,26 +161,40 @@ public sealed partial class SidebarOverlayWindow : Window
             return;
         }
 
-        if (!Win32Native.GetClientRect(_ownerHwnd, out var clientRect)) return;
-        var origin = new Win32Native.POINT { X = 0, Y = 0 };
-        if (!Win32Native.ClientToScreen(_ownerHwnd, ref origin)) return;
+        if (!Win32Native.GetWindowRect(_ownerHwnd, out var ownerWinRect)) return;
 
-        int clientW = Math.Max(1, clientRect.Right - clientRect.Left);
-        int clientH = Math.Max(1, clientRect.Bottom - clientRect.Top);
-        int sidebarW = Math.Min(clientW, Math.Max(200, (int)Math.Round(SidebarWidthDips * dpiScale)));
-        int sidebarH = Math.Max(120, clientH - topOffsetPx);
+        var ownerRect = new RectInt32(
+            ownerWinRect.Left,
+            ownerWinRect.Top,
+            Math.Max(1, ownerWinRect.Right - ownerWinRect.Left),
+            Math.Max(1, ownerWinRect.Bottom - ownerWinRect.Top));
 
-        var targetBounds = new RectInt32(
-            origin.X + clientW - sidebarW,
-            origin.Y + topOffsetPx,
+        var ownerDisplay = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Primary);
+        var workArea = ownerDisplay.WorkArea;
+
+        int sidebarW = Math.Max(220, (int)Math.Round(SidebarWidthDips * dpiScale));
+        int gapPx = (int)Math.Round(DockGapDips * dpiScale);
+
+        var (targetBounds, dockSide) = WindowGeometryHelper.ComputeSidebarBounds(
+            ownerRect,
+            workArea,
             sidebarW,
-            sidebarH);
+            gapPx,
+            topOffsetPx,
+            isFullscreen);
+
+        CurrentDockSide = dockSide;
+        bool useRoundedCard = (dockSide != SidebarDockSide.InsideRight);
+        ContentPanel.CornerRadius = useRoundedCard ? new CornerRadius(16) : new CornerRadius(0);
+        ContentPanel.BorderThickness = useRoundedCard ? new Thickness(1) : new Thickness(1, 0, 0, 0);
 
         if (targetBounds.X != _lastBounds.X || targetBounds.Y != _lastBounds.Y ||
             targetBounds.Width != _lastBounds.Width || targetBounds.Height != _lastBounds.Height)
         {
             _lastBounds = targetBounds;
             _appWindow.MoveAndResize(targetBounds);
+            int cornerPx = useRoundedCard ? (int)Math.Round(16.0 * dpiScale) : 0;
+            Win32Native.ApplyRoundedWindowRegion(_hwnd, targetBounds.Width, targetBounds.Height, cornerPx);
         }
 
         if (!IsShown)
@@ -190,7 +208,7 @@ public sealed partial class SidebarOverlayWindow : Window
             IsShown = true;
         }
 
-        // Cubic ease-out for alpha and horizontal slide (respecting Windows Reduced Motion)
+        // Cubic ease-out for alpha and outward slide (outward-right when OutsideRight)
         double inv = 1.0 - clamped;
         double eased = reducedMotion ? clamped : 1.0 - (inv * inv * inv);
         byte alpha = (byte)Math.Round(eased * 246.0);
@@ -200,7 +218,22 @@ public sealed partial class SidebarOverlayWindow : Window
             Win32Native.SetLayeredWindowAttributes(_hwnd, 0, alpha, Win32Native.LWA_ALPHA);
         }
 
-        SlideTransform.X = reducedMotion ? 0.0 : (1.0 - eased) * 24.0;
+        if (reducedMotion)
+        {
+            SlideTransform.X = 0.0;
+        }
+        else if (dockSide == SidebarDockSide.OutsideRight)
+        {
+            SlideTransform.X = -(1.0 - eased) * 20.0;
+        }
+        else if (dockSide == SidebarDockSide.OutsideLeft)
+        {
+            SlideTransform.X = (1.0 - eased) * 20.0;
+        }
+        else
+        {
+            SlideTransform.X = (1.0 - eased) * 24.0;
+        }
     }
 
     public void HideImmediate()
@@ -210,7 +243,7 @@ public sealed partial class SidebarOverlayWindow : Window
             _lastAlpha = 0;
             Win32Native.SetLayeredWindowAttributes(_hwnd, 0, 0, Win32Native.LWA_ALPHA);
         }
-        SlideTransform.X = 24.0;
+        SlideTransform.X = CurrentDockSide == SidebarDockSide.OutsideRight ? -20.0 : 20.0;
         if (IsShown)
         {
             IsShown = false;

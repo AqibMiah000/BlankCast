@@ -4,14 +4,27 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid Background="Transparent">
-        <Grid
+        <Grid.Resources>
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="SliderTrackFill" Color="#FF262626" />
+            <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#FF333333" />
+            <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#FF333333" />
+        </Grid.Resources>
+
+        <Border
             x:Name="ContentPanel"
             Background="#0A0A0A"
-            BorderBrush="#1A1A1A"
-            BorderThickness="1,0,0,0">
-            <Grid.RenderTransform>
-                <TranslateTransform x:Name="SlideTransform" X="24" />
-            </Grid.RenderTransform>
+            BorderBrush="#242424"
+            BorderThickness="1"
+            CornerRadius="16">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="SlideTransform" X="-20" />
+            </Border.RenderTransform>
 
             <Grid Padding="18,20">
                 <Grid.RowDefinitions>
@@ -222,6 +235,6 @@
                         Click="DisconnectBtn_Click" />
                 </StackPanel>
             </Grid>
-        </Grid>
+        </Border>
     </Grid>
 </Window>

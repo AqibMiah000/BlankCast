@@ -14,6 +14,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.Storage;
@@ -130,37 +131,135 @@ public sealed partial class MainWindow : Window
         _ = RefreshTelemetryTimerState();
     }
 
+    private bool IsMaximizedWindow() =>
+        _appWindow.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Maximized;
+
+    private bool IsCurvedMirroringActive() =>
+        _isMirroring && !_isFullscreen && !IsMaximizedWindow();
+
+    private void UpdateWindowCornerShape()
+    {
+        bool curved = IsCurvedMirroringActive();
+        double scale = _videoHost.GetDpiScale();
+        if (scale <= 0.1) scale = 1.0;
+
+        if (!curved)
+        {
+            Win32Native.ApplyRoundedWindowRegion(_hwnd, 0, 0, 0);
+            WindowFrameBorder.CornerRadius = new CornerRadius(0);
+            WindowFrameBorder.BorderThickness = new Thickness(0);
+            WindowFrameBorder.BorderBrush = new SolidColorBrush(Colors.Transparent);
+            _videoHost.SetCornerRadius(0);
+            return;
+        }
+
+        if (!Win32Native.GetWindowRect(_hwnd, out var winRect)) return;
+        int winW = Math.Max(1, winRect.Right - winRect.Left);
+        int winH = Math.Max(1, winRect.Bottom - winRect.Top);
+
+        int outerRadiusPx = Math.Clamp((int)Math.Round(Math.Min(winW, winH) * 0.095), 24, 44);
+        int bezelPx = (int)Math.Round(6.0 * scale);
+        int innerRadiusPx = Math.Max(16, outerRadiusPx - bezelPx);
+
+        Win32Native.ApplyRoundedWindowRegion(_hwnd, winW, winH, outerRadiusPx);
+        WindowFrameBorder.CornerRadius = new CornerRadius(outerRadiusPx / scale);
+        WindowFrameBorder.BorderThickness = new Thickness(1.5);
+        WindowFrameBorder.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 38, 38, 38));
+        _videoHost.SetCornerRadius(innerRadiusPx);
+    }
+
     private void ApplyCustomTitleBar(bool visible)
     {
-        if (visible)
-        {
-            TitleBarRow.Height = new GridLength(32);
-            CustomTitleBar.Visibility = Visibility.Visible;
-            ExtendsContentIntoTitleBar = true;
-            SetTitleBar(CustomTitleBar);
-
-            if (_appWindow.Presenter is OverlappedPresenter presenter)
-            {
-                presenter.SetBorderAndTitleBar(true, true);
-            }
-
-            if (AppWindowTitleBar.IsCustomizationSupported())
-            {
-                var tb = _appWindow.TitleBar;
-                tb.BackgroundColor = Colors.Black;
-                tb.InactiveBackgroundColor = Colors.Black;
-                tb.ButtonBackgroundColor = Colors.Black;
-                tb.ButtonInactiveBackgroundColor = Colors.Black;
-                tb.ButtonForegroundColor = Colors.White;
-                tb.ButtonHoverBackgroundColor = ColorHelper.FromArgb(255, 26, 26, 26);
-                tb.ButtonHoverForegroundColor = Colors.White;
-            }
-        }
-        else
+        if (!visible)
         {
             TitleBarRow.Height = new GridLength(0);
             CustomTitleBar.Visibility = Visibility.Collapsed;
+            MirrorWindowControls.Visibility = Visibility.Collapsed;
             ExtendsContentIntoTitleBar = false;
+            UpdateWindowCornerShape();
+            return;
+        }
+
+        if (_isMirroring)
+        {
+            TitleBarRow.Height = new GridLength(34);
+            CustomTitleBar.Visibility = Visibility.Visible;
+            CustomTitleBar.BorderThickness = new Thickness(0);
+            TitleBarLabelPanel.Margin = new Thickness(24, 0, 118, 0);
+            MirrorWindowControls.Visibility = Visibility.Visible;
+            MirrorMaxGlyph.Glyph = IsMaximizedWindow() ? "\uE923" : "\uE922";
+            ExtendsContentIntoTitleBar = false;
+
+            if (_appWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.SetBorderAndTitleBar(true, false);
+            }
+            UpdateWindowCornerShape();
+            return;
+        }
+
+        TitleBarRow.Height = new GridLength(32);
+        CustomTitleBar.Visibility = Visibility.Visible;
+        CustomTitleBar.BorderThickness = new Thickness(0, 0, 0, 1);
+        TitleBarLabelPanel.Margin = new Thickness(14, 0, 140, 0);
+        MirrorWindowControls.Visibility = Visibility.Collapsed;
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(CustomTitleBar);
+
+        if (_appWindow.Presenter is OverlappedPresenter idlePresenter)
+        {
+            idlePresenter.SetBorderAndTitleBar(true, true);
+        }
+
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            var tb = _appWindow.TitleBar;
+            tb.BackgroundColor = Colors.Black;
+            tb.InactiveBackgroundColor = Colors.Black;
+            tb.ButtonBackgroundColor = Colors.Black;
+            tb.ButtonInactiveBackgroundColor = Colors.Black;
+            tb.ButtonForegroundColor = Colors.White;
+            tb.ButtonHoverBackgroundColor = ColorHelper.FromArgb(255, 26, 26, 26);
+            tb.ButtonHoverForegroundColor = Colors.White;
+        }
+        UpdateWindowCornerShape();
+    }
+
+    private void CustomTitleBar_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isMirroring || _isFullscreen) return;
+        ReleaseCapture();
+        SendMessageW(_hwnd, 0x00A1 /*WM_NCLBUTTONDOWN*/, new IntPtr(2 /*HTCAPTION*/), IntPtr.Zero);
+    }
+
+    private void CustomTitleBar_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (!_isMirroring || _isFullscreen) return;
+        ToggleMaximizeWindow();
+    }
+
+    private void MirrorMinBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_appWindow.Presenter is OverlappedPresenter p)
+        {
+            p.Minimize();
+        }
+    }
+
+    private void MirrorMaxBtn_Click(object sender, RoutedEventArgs e) => ToggleMaximizeWindow();
+
+    private void MirrorCloseBtn_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void ToggleMaximizeWindow()
+    {
+        if (_appWindow.Presenter is not OverlappedPresenter p) return;
+        if (p.State == OverlappedPresenterState.Maximized)
+        {
+            p.Restore();
+        }
+        else
+        {
+            p.Maximize();
         }
     }
 
@@ -271,10 +370,15 @@ public sealed partial class MainWindow : Window
 
         if (args.DidPositionChange || args.DidSizeChange || args.DidPresenterChange)
         {
+            if (args.DidSizeChange || args.DidPresenterChange)
+            {
+                MirrorMaxGlyph.Glyph = IsMaximizedWindow() ? "\uE923" : "\uE922";
+                UpdateWindowCornerShape();
+            }
             SyncVideoHostBounds();
             if (_sidebarOverlay.IsShown)
             {
-                _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), IsReducedMotion());
+                _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), _isFullscreen, IsReducedMotion());
             }
         }
     }
@@ -493,13 +597,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (!Win32Native.GetCursorPos(out var pt) || !Win32Native.GetClientRect(_hwnd, out var clientRect))
-        {
-            return;
-        }
-
-        var origin = new Win32Native.POINT { X = 0, Y = 0 };
-        if (!Win32Native.ClientToScreen(_hwnd, ref origin))
+        if (!Win32Native.GetCursorPos(out var pt) || !Win32Native.GetWindowRect(_hwnd, out var winRect))
         {
             return;
         }
@@ -511,8 +609,8 @@ public sealed partial class MainWindow : Window
             _lastMouseMoveTicks = now;
         }
 
-        int clientW = Math.Max(1, clientRect.Right - clientRect.Left);
-        int clientH = Math.Max(1, clientRect.Bottom - clientRect.Top);
+        int winW = Math.Max(1, winRect.Right - winRect.Left);
+        int winH = Math.Max(1, winRect.Bottom - winRect.Top);
         double scale = _videoHost.GetDpiScale();
         int topOffset = GetTitleBarOffsetPx();
 
@@ -520,11 +618,19 @@ public sealed partial class MainWindow : Window
         Win32Native.GetWindowThreadProcessId(underCursor, out uint pidUnderCursor);
         bool overBlankCast = (pidUnderCursor == _currentPid);
 
-        int openLeft = origin.X + clientW - (int)Math.Round(32.0 * scale);
-        int stayLeft = origin.X + clientW - (int)Math.Round((SidebarOverlayWindow.SidebarWidthDips + 16.0) * scale);
-        int rightEdge = origin.X + clientW + (int)Math.Round(6.0 * scale);
-        int topEdge = origin.Y + topOffset;
-        int bottomEdge = origin.Y + clientH;
+        var workArea = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        int sidebarW = Math.Max(220, (int)Math.Round(SidebarOverlayWindow.SidebarWidthDips * scale));
+        int gapPx = (int)Math.Round(SidebarOverlayWindow.DockGapDips * scale);
+        var (_, plannedSide) = WindowGeometryHelper.ComputeSidebarBounds(
+            new RectInt32(winRect.Left, winRect.Top, winW, winH),
+            workArea,
+            sidebarW,
+            gapPx,
+            topOffset,
+            _isFullscreen);
+
+        int triggerStrip = (int)Math.Round(34.0 * scale);
+        int edgeSlack = (int)Math.Round(8.0 * scale);
 
         if (_sidebarPinnedOpen)
         {
@@ -532,9 +638,12 @@ public sealed partial class MainWindow : Window
         }
         else if (!_sidebarTargetOpen)
         {
+            bool inRightStrip = pt.X >= winRect.Right - triggerStrip && pt.X <= winRect.Right + edgeSlack;
+            bool inLeftStrip = (plannedSide == SidebarDockSide.OutsideLeft) &&
+                               (pt.X >= winRect.Left - edgeSlack && pt.X <= winRect.Left + triggerStrip);
             bool inOpenTrigger = overBlankCast &&
-                                 pt.X >= openLeft && pt.X <= rightEdge &&
-                                 pt.Y >= topEdge && pt.Y <= bottomEdge;
+                                 (inRightStrip || inLeftStrip) &&
+                                 pt.Y >= winRect.Top && pt.Y <= winRect.Bottom;
             if (inOpenTrigger)
             {
                 _sidebarTargetOpen = true;
@@ -545,9 +654,32 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            bool inStayZone = overBlankCast &&
-                              pt.X >= stayLeft && pt.X <= rightEdge &&
-                              pt.Y >= topEdge && pt.Y <= bottomEdge;
+            var sb = _sidebarOverlay.CurrentBounds;
+            bool inStayZone;
+            if (_sidebarOverlay.CurrentDockSide == SidebarDockSide.OutsideRight)
+            {
+                int minY = Math.Min(winRect.Top, sb.Y) - edgeSlack;
+                int maxY = Math.Max(winRect.Bottom, sb.Y + sb.Height) + edgeSlack;
+                int minX = winRect.Right - (int)Math.Round(38.0 * scale);
+                int maxX = sb.X + sb.Width + (int)Math.Round(12.0 * scale);
+                inStayZone = pt.X >= minX && pt.X <= maxX && pt.Y >= minY && pt.Y <= maxY;
+            }
+            else if (_sidebarOverlay.CurrentDockSide == SidebarDockSide.OutsideLeft)
+            {
+                int minY = Math.Min(winRect.Top, sb.Y) - edgeSlack;
+                int maxY = Math.Max(winRect.Bottom, sb.Y + sb.Height) + edgeSlack;
+                int minX = sb.X - (int)Math.Round(12.0 * scale);
+                int maxX = winRect.Left + (int)Math.Round(38.0 * scale);
+                inStayZone = pt.X >= minX && pt.X <= maxX && pt.Y >= minY && pt.Y <= maxY;
+            }
+            else
+            {
+                int stayLeft = winRect.Right - sidebarW - (int)Math.Round(16.0 * scale);
+                inStayZone = overBlankCast &&
+                             pt.X >= stayLeft && pt.X <= winRect.Right + edgeSlack &&
+                             pt.Y >= winRect.Top + topOffset && pt.Y <= winRect.Bottom;
+            }
+
             if (inStayZone)
             {
                 _sidebarOutSinceTicks = 0;
@@ -582,7 +714,7 @@ public sealed partial class MainWindow : Window
 
         if (_sidebarProgress != prev || (_sidebarProgress > 0.005 && !_sidebarOverlay.IsShown))
         {
-            _sidebarOverlay.SetPresentation(_sidebarProgress, scale, topOffset, reducedMotion);
+            _sidebarOverlay.SetPresentation(_sidebarProgress, scale, topOffset, _isFullscreen, reducedMotion);
             _ = RefreshTelemetryTimerState();
         }
 
@@ -726,7 +858,7 @@ public sealed partial class MainWindow : Window
     private int GetTitleBarOffsetPx()
     {
         if (CustomTitleBar.Visibility != Visibility.Visible) return 0;
-        return (int)Math.Round(32 * _videoHost.GetDpiScale());
+        return (int)Math.Round(TitleBarRow.Height.Value * _videoHost.GetDpiScale());
     }
 
     private void SyncVideoHostBounds()
@@ -741,11 +873,18 @@ public sealed partial class MainWindow : Window
         int clientW = Math.Max(1, (int)Math.Round(RootContainer.ActualWidth * scale));
         int clientH = Math.Max(1, (int)Math.Round(RootContainer.ActualHeight * scale));
         int topOffset = GetTitleBarOffsetPx();
-        int videoHeight = Math.Max(1, clientH - topOffset);
 
-        _videoHost.SetBounds(0, topOffset, clientW, videoHeight, visible: true);
+        bool curved = IsCurvedMirroringActive();
+        int bezelPx = curved ? (int)Math.Round(6.0 * scale) : 0;
+        int x = bezelPx;
+        int y = topOffset;
+        int videoWidth = Math.Max(1, clientW - (bezelPx * 2));
+        int videoHeight = Math.Max(1, clientH - topOffset - bezelPx);
+
+        _videoHost.SetBounds(x, y, videoWidth, videoHeight, visible: true);
+        UpdateWindowCornerShape();
         _uxPlay.SetWindowHandle(_videoHost.Handle);
-        _uxPlay.NotifyWindowResized(clientW, videoHeight);
+        _uxPlay.NotifyWindowResized(videoWidth, videoHeight);
     }
 
     private void UpdateSidebarState()
@@ -934,7 +1073,7 @@ public sealed partial class MainWindow : Window
         UpdateSidebarState();
         if (_sidebarOverlay.IsShown)
         {
-            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), IsReducedMotion());
+            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), _isFullscreen, IsReducedMotion());
         }
     }
 
@@ -960,7 +1099,7 @@ public sealed partial class MainWindow : Window
         UpdateSidebarState();
         if (_sidebarOverlay.IsShown)
         {
-            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), IsReducedMotion());
+            _sidebarOverlay.SetPresentation(_sidebarProgress, _videoHost.GetDpiScale(), GetTitleBarOffsetPx(), _isFullscreen, IsReducedMotion());
         }
     }
 

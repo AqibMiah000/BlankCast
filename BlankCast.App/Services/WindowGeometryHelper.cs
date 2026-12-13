@@ -3,6 +3,13 @@ using Windows.Graphics;
 
 namespace BlankCast.App.Services;
 
+public enum SidebarDockSide
+{
+    OutsideRight,
+    OutsideLeft,
+    InsideRight
+}
+
 public static class WindowGeometryHelper
 {
     public static RectInt32 ComputeFittedWindowBounds(
@@ -100,5 +107,45 @@ public static class WindowGeometryHelper
         int ry = Math.Clamp(y.Value, minY, Math.Max(minY, maxY));
 
         return new RectInt32(rx, ry, clampedW, clampedH);
+    }
+
+    public static (RectInt32 Bounds, SidebarDockSide Side) ComputeSidebarBounds(
+        RectInt32 ownerRect,
+        RectInt32 workArea,
+        int sidebarWidthPx,
+        int gapPx,
+        int topOffsetPx,
+        bool isFullscreen)
+    {
+        int w = Math.Min(Math.Max(200, sidebarWidthPx), Math.Max(200, workArea.Width));
+        int gap = Math.Max(0, gapPx);
+        int ownerRight = ownerRect.X + ownerRect.Width;
+
+        if (isFullscreen || ownerRect.Width >= workArea.Width - 20)
+        {
+            int h = Math.Clamp(ownerRect.Height - topOffsetPx, 220, workArea.Height);
+            int x = Math.Clamp(ownerRight - w, workArea.X, Math.Max(workArea.X, workArea.X + workArea.Width - w));
+            int y = Math.Clamp(ownerRect.Y + topOffsetPx, workArea.Y, Math.Max(workArea.Y, workArea.Y + workArea.Height - h));
+            return (new RectInt32(x, y, w, h), SidebarDockSide.InsideRight);
+        }
+
+        if (ownerRight + gap + w <= workArea.X + workArea.Width)
+        {
+            int h = Math.Clamp(ownerRect.Height, 320, workArea.Height);
+            int y = Math.Clamp(ownerRect.Y, workArea.Y, Math.Max(workArea.Y, workArea.Y + workArea.Height - h));
+            return (new RectInt32(ownerRight + gap, y, w, h), SidebarDockSide.OutsideRight);
+        }
+
+        if (ownerRect.X - gap - w >= workArea.X)
+        {
+            int h = Math.Clamp(ownerRect.Height, 320, workArea.Height);
+            int y = Math.Clamp(ownerRect.Y, workArea.Y, Math.Max(workArea.Y, workArea.Y + workArea.Height - h));
+            return (new RectInt32(ownerRect.X - gap - w, y, w, h), SidebarDockSide.OutsideLeft);
+        }
+
+        int fallbackH = Math.Clamp(ownerRect.Height - topOffsetPx, 220, workArea.Height);
+        int fallbackX = Math.Clamp(ownerRight - w, workArea.X, Math.Max(workArea.X, workArea.X + workArea.Width - w));
+        int fallbackY = Math.Clamp(ownerRect.Y + topOffsetPx, workArea.Y, Math.Max(workArea.Y, workArea.Y + workArea.Height - fallbackH));
+        return (new RectInt32(fallbackX, fallbackY, w, fallbackH), SidebarDockSide.InsideRight);
     }
 }

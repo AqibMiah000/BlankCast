@@ -26,6 +26,17 @@
             <SolidColorBrush x:Key="OledMutedBrush" Color="{StaticResource OledMutedColor}" />
             <SolidColorBrush x:Key="OledWarningBrush" Color="{StaticResource OledWarningColor}" />
 
+            <!-- Monochrome Slider Theme Overrides -->
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="SliderTrackFill" Color="#FF262626" />
+            <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#FF333333" />
+            <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#FF333333" />
+
             <Style x:Key="OledPillButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="#0A0A0A" />
                 <Setter Property="Foreground" Value="#FFFFFF" />

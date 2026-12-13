@@ -68,17 +68,15 @@ public sealed partial class EdgeHandleWindow : Window
             return;
         }
 
-        if (!Win32Native.GetClientRect(_ownerHwnd, out var clientRect)) return;
-        var origin = new Win32Native.POINT { X = 0, Y = 0 };
-        if (!Win32Native.ClientToScreen(_ownerHwnd, ref origin)) return;
+        if (!Win32Native.GetWindowRect(_ownerHwnd, out var ownerRect)) return;
 
-        int clientW = Math.Max(1, clientRect.Right - clientRect.Left);
-        int clientH = Math.Max(1, clientRect.Bottom - clientRect.Top);
+        int winW = Math.Max(1, ownerRect.Right - ownerRect.Left);
+        int winH = Math.Max(1, ownerRect.Bottom - ownerRect.Top);
         int w = Math.Max(8, (int)Math.Round(HandleWidthDips * dpiScale));
         int h = Math.Max(32, (int)Math.Round(HandleHeightDips * dpiScale));
-        int y = origin.Y + topOffsetPx + Math.Max(0, (clientH - topOffsetPx - h) / 2);
+        int y = ownerRect.Top + topOffsetPx + Math.Max(0, (winH - topOffsetPx - h) / 2);
 
-        var target = new RectInt32(origin.X + clientW - w, y, w, h);
+        var target = new RectInt32(ownerRect.Right - w, y, w, h);
         if (target.X != _lastBounds.X || target.Y != _lastBounds.Y ||
             target.Width != _lastBounds.Width || target.Height != _lastBounds.Height)
         {
