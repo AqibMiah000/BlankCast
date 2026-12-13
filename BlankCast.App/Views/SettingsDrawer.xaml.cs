@@ -35,7 +35,7 @@ public sealed partial class SettingsDrawer : UserControl
             DrawerBorder.HorizontalAlignment = HorizontalAlignment.Stretch;
             DrawerBorder.BorderThickness = new Thickness(1);
             DrawerBorder.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 36, 36, 36));
-            DrawerBorder.CornerRadius = new CornerRadius(16);
+            DrawerBorder.CornerRadius = new CornerRadius(8);
         }
         else
         {

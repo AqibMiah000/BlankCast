@@ -45,6 +45,7 @@ public sealed partial class SettingsWindow : Window
         Win32Native.SetWindowLongPtrW(_hwnd, -8 /*GWLP_HWNDPARENT*/, _ownerHwnd);
         long exStyle = Win32Native.GetWindowLongPtrW(_hwnd, Win32Native.GWL_EXSTYLE).ToInt64();
         Win32Native.SetWindowLongPtrW(_hwnd, Win32Native.GWL_EXSTYLE, new IntPtr(exStyle | Win32Native.WS_EX_TOOLWINDOW));
+        Win32Native.ApplyOledDwmChrome(_hwnd, roundCorners: true);
 
         Drawer.SetStandaloneMode(true);
         Drawer.SettingsSaved += s => SettingsSaved?.Invoke(s);
@@ -74,7 +75,7 @@ public sealed partial class SettingsWindow : Window
         int h = Math.Min(workArea.Height, Math.Max(460, (int)Math.Round(660.0 * dpiScale)));
 
         RectInt32 target;
-        if (Win32Native.GetWindowRect(_ownerHwnd, out var ownerWin))
+        if (Win32Native.GetVisibleWindowRect(_ownerHwnd, out var ownerWin))
         {
             var ownerRect = new RectInt32(
                 ownerWin.Left,
@@ -93,7 +94,7 @@ public sealed partial class SettingsWindow : Window
         }
 
         _appWindow.MoveAndResize(target);
-        Win32Native.ApplyRoundedWindowRegion(_hwnd, target.Width, target.Height, (int)Math.Round(16.0 * dpiScale));
+        Win32Native.ApplyOledDwmChrome(_hwnd, roundCorners: true);
 
         if (!_activatedOnce)
         {

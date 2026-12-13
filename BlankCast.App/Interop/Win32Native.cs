@@ -296,6 +296,49 @@ public static class Win32Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool DeleteObject(IntPtr hObject);
 
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref uint attrValue, int attrSize);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT pvAttribute, int cbAttribute);
+
+    public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+    public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    public const int DWMWA_BORDER_COLOR = 34;
+    public const int DWMWA_CAPTION_COLOR = 35;
+    public const uint DWMWCP_DONOTROUND = 1;
+    public const uint DWMWCP_ROUND = 2;
+    public const uint DWMWA_COLOR_NONE = 0xFFFFFFFEu;
+
+    public static void ApplyOledDwmChrome(IntPtr hwnd, bool roundCorners = true)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        uint dark = 1;
+        uint captionBlack = 0x00000000u;
+        uint borderNone = DWMWA_COLOR_NONE;
+        uint cornerPref = roundCorners ? DWMWCP_ROUND : DWMWCP_DONOTROUND;
+
+        _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(uint));
+        _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref captionBlack, sizeof(uint));
+        _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderNone, sizeof(uint));
+        _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(uint));
+    }
+
+    public static bool GetVisibleWindowRect(IntPtr hwnd, out RECT rect)
+    {
+        if (hwnd == IntPtr.Zero)
+        {
+            rect = default;
+            return false;
+        }
+        if (DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf<RECT>()) == 0)
+        {
+            return true;
+        }
+        return GetWindowRect(hwnd, out rect);
+    }
+
     public static void ApplyRoundedWindowRegion(IntPtr hwnd, int widthPx, int heightPx, int radiusPx)
     {
         if (hwnd == IntPtr.Zero) return;

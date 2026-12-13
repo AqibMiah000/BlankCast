@@ -123,6 +123,7 @@ public sealed partial class MainWindow : Window
             1060,
             700);
         _appWindow.MoveAndResize(_savedNormalBounds);
+        Win32Native.ApplyOledDwmChrome(_hwnd, roundCorners: true);
         ApplyCustomTitleBar(visible: true);
     }
 
@@ -141,33 +142,22 @@ public sealed partial class MainWindow : Window
 
     private void UpdateWindowCornerShape()
     {
-        bool curved = IsCurvedMirroringActive();
-        double scale = _videoHost.GetDpiScale();
-        if (scale <= 0.1) scale = 1.0;
-
-        if (!curved)
+        if (!IsCurvedMirroringActive())
         {
-            Win32Native.ApplyRoundedWindowRegion(_hwnd, 0, 0, 0);
-            WindowFrameBorder.CornerRadius = new CornerRadius(0);
-            WindowFrameBorder.BorderThickness = new Thickness(0);
-            WindowFrameBorder.BorderBrush = new SolidColorBrush(Colors.Transparent);
             _videoHost.SetCornerRadius(0);
             return;
         }
 
-        if (!Win32Native.GetWindowRect(_hwnd, out var winRect)) return;
-        int winW = Math.Max(1, winRect.Right - winRect.Left);
-        int winH = Math.Max(1, winRect.Bottom - winRect.Top);
+        if (!Win32Native.GetClientRect(_hwnd, out var cRect)) return;
+        double scale = _videoHost.GetDpiScale();
+        if (scale <= 0.1) scale = 1.0;
 
-        int outerRadiusPx = Math.Clamp((int)Math.Round(Math.Min(winW, winH) * 0.072), 20, 32);
-        int bezelPx = (int)Math.Round(2.0 * scale);
-        int innerRadiusPx = Math.Max(14, outerRadiusPx - bezelPx);
-
-        Win32Native.ApplyRoundedWindowRegion(_hwnd, winW, winH, outerRadiusPx);
-        WindowFrameBorder.CornerRadius = new CornerRadius(outerRadiusPx / scale);
-        WindowFrameBorder.BorderThickness = new Thickness(1);
-        WindowFrameBorder.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 31, 31, 31));
-        _videoHost.SetCornerRadius(innerRadiusPx);
+        int bezelPx = (int)Math.Round(3.0 * scale);
+        int topOffset = GetTitleBarOffsetPx();
+        int videoW = Math.Max(1, (cRect.Right - cRect.Left) - (bezelPx * 2));
+        int videoH = Math.Max(1, (cRect.Bottom - cRect.Top) - topOffset - bezelPx);
+        int videoRadiusPx = Math.Clamp((int)Math.Round(Math.Min(videoW, videoH) * 0.068), 18, 28);
+        _videoHost.SetCornerRadius(videoRadiusPx);
     }
 
     private void ApplyCustomTitleBar(bool visible)
@@ -176,55 +166,23 @@ public sealed partial class MainWindow : Window
         {
             TitleBarRow.Height = new GridLength(0);
             CustomTitleBar.Visibility = Visibility.Collapsed;
-            MirrorWindowControls.Visibility = Visibility.Collapsed;
             ExtendsContentIntoTitleBar = false;
-            UpdateWindowCornerShape();
-            return;
-        }
-
-        if (_isMirroring)
-        {
-            bool maximized = IsMaximizedWindow();
-            TitleBarRow.Height = new GridLength(32);
-            CustomTitleBar.Visibility = Visibility.Visible;
-            CustomTitleBar.BorderThickness = new Thickness(0);
-            TitleBarLabelPanel.Margin = maximized
-                ? new Thickness(14, 0, 118, 0)
-                : new Thickness(18, 0, 104, 0);
-            MirrorWindowControls.Visibility = Visibility.Visible;
-            MirrorMaxGlyph.Glyph = maximized ? "\uE923" : "\uE922";
-            ExtendsContentIntoTitleBar = false;
-
-            if (_appWindow.Presenter is OverlappedPresenter presenter)
-            {
-                if (maximized)
-                {
-                    presenter.SetBorderAndTitleBar(true, false);
-                    presenter.IsResizable = true;
-                }
-                else
-                {
-                    // Remove WS_THICKFRAME non-client border completely so no gray/white outer edge renders
-                    presenter.IsResizable = false;
-                    presenter.SetBorderAndTitleBar(false, false);
-                }
-            }
+            Win32Native.ApplyOledDwmChrome(_hwnd, roundCorners: false);
             UpdateWindowCornerShape();
             return;
         }
 
         TitleBarRow.Height = new GridLength(32);
         CustomTitleBar.Visibility = Visibility.Visible;
-        CustomTitleBar.BorderThickness = new Thickness(0, 0, 0, 1);
+        CustomTitleBar.BorderThickness = _isMirroring ? new Thickness(0) : new Thickness(0, 0, 0, 1);
         TitleBarLabelPanel.Margin = new Thickness(14, 0, 140, 0);
-        MirrorWindowControls.Visibility = Visibility.Collapsed;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(CustomTitleBar);
 
-        if (_appWindow.Presenter is OverlappedPresenter idlePresenter)
+        if (_appWindow.Presenter is OverlappedPresenter presenter)
         {
-            idlePresenter.SetBorderAndTitleBar(true, true);
-            idlePresenter.IsResizable = true;
+            presenter.SetBorderAndTitleBar(true, true);
+            presenter.IsResizable = true;
         }
 
         if (AppWindowTitleBar.IsCustomizationSupported())
@@ -234,52 +192,13 @@ public sealed partial class MainWindow : Window
             tb.InactiveBackgroundColor = Colors.Black;
             tb.ButtonBackgroundColor = Colors.Black;
             tb.ButtonInactiveBackgroundColor = Colors.Black;
-            tb.ButtonForegroundColor = Colors.White;
-            tb.ButtonHoverBackgroundColor = ColorHelper.FromArgb(255, 26, 26, 26);
+            tb.ButtonForegroundColor = ColorHelper.FromArgb(255, 160, 160, 160);
+            tb.ButtonHoverBackgroundColor = ColorHelper.FromArgb(255, 24, 24, 24);
             tb.ButtonHoverForegroundColor = Colors.White;
         }
+
+        Win32Native.ApplyOledDwmChrome(_hwnd, roundCorners: !IsMaximizedWindow());
         UpdateWindowCornerShape();
-    }
-
-    private void CustomTitleBar_PointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        if (!_isMirroring || _isFullscreen) return;
-        ReleaseCapture();
-        SendMessageW(_hwnd, 0x00A1 /*WM_NCLBUTTONDOWN*/, new IntPtr(2 /*HTCAPTION*/), IntPtr.Zero);
-    }
-
-    private void CustomTitleBar_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
-    {
-        if (!_isMirroring || _isFullscreen) return;
-        ToggleMaximizeWindow();
-    }
-
-    private void MirrorMinBtn_Click(object sender, RoutedEventArgs e)
-    {
-        if (_appWindow.Presenter is OverlappedPresenter p)
-        {
-            p.Minimize();
-        }
-    }
-
-    private void MirrorMaxBtn_Click(object sender, RoutedEventArgs e) => ToggleMaximizeWindow();
-
-    private void MirrorCloseBtn_Click(object sender, RoutedEventArgs e) => Close();
-
-    private void ToggleMaximizeWindow()
-    {
-        if (_appWindow.Presenter is not OverlappedPresenter p) return;
-        if (p.State == OverlappedPresenterState.Maximized)
-        {
-            p.Restore();
-        }
-        else
-        {
-            p.SetBorderAndTitleBar(true, false);
-            p.IsResizable = true;
-            p.Maximize();
-        }
-        ApplyCustomTitleBar(visible: !_isFullscreen);
     }
 
     private void WireEvents()
@@ -623,7 +542,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (!Win32Native.GetCursorPos(out var pt) || !Win32Native.GetWindowRect(_hwnd, out var winRect))
+        if (!Win32Native.GetCursorPos(out var pt) || !Win32Native.GetVisibleWindowRect(_hwnd, out var winRect))
         {
             return;
         }
@@ -813,15 +732,26 @@ public sealed partial class MainWindow : Window
             _appWindow.Size.Width,
             _appWindow.Size.Height);
 
-        int bezelPx = IsCurvedMirroringActive() ? (int)Math.Round(2.0 * _videoHost.GetDpiScale()) : 0;
+        double scale = _videoHost.GetDpiScale();
+        if (scale <= 0.1) scale = 1.0;
+
+        int bezelPx = IsCurvedMirroringActive() ? (int)Math.Round(3.0 * scale) : 0;
+        int frameExtraW = 0;
+        int frameExtraH = 0;
+        if (Win32Native.GetWindowRect(_hwnd, out var winRect) && Win32Native.GetClientRect(_hwnd, out var cRect))
+        {
+            frameExtraW = Math.Max(0, (winRect.Right - winRect.Left) - (cRect.Right - cRect.Left));
+            frameExtraH = Math.Max(0, (winRect.Bottom - winRect.Top) - (cRect.Bottom - cRect.Top));
+        }
+
         var fitted = WindowGeometryHelper.ComputeFittedWindowBounds(
             current,
             area,
             fmt.Width,
             fmt.Height,
-            GetTitleBarOffsetPx(),
+            GetTitleBarOffsetPx() + frameExtraH,
             _isMiniMode,
-            bezelPx);
+            bezelPx + (frameExtraW / 2));
 
         _appWindow.MoveAndResize(fitted);
         UpdateWindowCornerShape();
@@ -906,7 +836,7 @@ public sealed partial class MainWindow : Window
         int topOffset = GetTitleBarOffsetPx();
 
         bool curved = IsCurvedMirroringActive();
-        int bezelPx = curved ? (int)Math.Round(2.0 * scale) : 0;
+        int bezelPx = curved ? (int)Math.Round(3.0 * scale) : 0;
         int x = bezelPx;
         int y = topOffset;
         int videoWidth = Math.Max(1, clientW - (bezelPx * 2));

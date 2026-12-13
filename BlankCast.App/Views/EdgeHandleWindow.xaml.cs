@@ -68,7 +68,7 @@ public sealed partial class EdgeHandleWindow : Window
             return;
         }
 
-        if (!Win32Native.GetWindowRect(_ownerHwnd, out var ownerRect)) return;
+        if (!Win32Native.GetVisibleWindowRect(_ownerHwnd, out var ownerRect)) return;
 
         int winW = Math.Max(1, ownerRect.Right - ownerRect.Left);
         int winH = Math.Max(1, ownerRect.Bottom - ownerRect.Top);

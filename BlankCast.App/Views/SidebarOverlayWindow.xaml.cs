@@ -73,6 +73,7 @@ public sealed partial class SidebarOverlayWindow : Window
             Win32Native.GWL_EXSTYLE,
             new IntPtr(exStyle | Win32Native.WS_EX_LAYERED | Win32Native.WS_EX_TOOLWINDOW));
         Win32Native.SetLayeredWindowAttributes(_hwnd, 0, 0, Win32Native.LWA_ALPHA);
+        Win32Native.ApplyOledDwmChrome(_hwnd, roundCorners: true);
         _lastAlpha = 0;
     }
 
@@ -161,7 +162,7 @@ public sealed partial class SidebarOverlayWindow : Window
             return;
         }
 
-        if (!Win32Native.GetWindowRect(_ownerHwnd, out var ownerWinRect)) return;
+        if (!Win32Native.GetVisibleWindowRect(_ownerHwnd, out var ownerWinRect)) return;
 
         var ownerRect = new RectInt32(
             ownerWinRect.Left,
@@ -185,7 +186,7 @@ public sealed partial class SidebarOverlayWindow : Window
 
         CurrentDockSide = dockSide;
         bool useRoundedCard = (dockSide != SidebarDockSide.InsideRight);
-        ContentPanel.CornerRadius = useRoundedCard ? new CornerRadius(16) : new CornerRadius(0);
+        ContentPanel.CornerRadius = useRoundedCard ? new CornerRadius(8) : new CornerRadius(0);
         ContentPanel.BorderThickness = useRoundedCard ? new Thickness(1) : new Thickness(1, 0, 0, 0);
 
         if (targetBounds.X != _lastBounds.X || targetBounds.Y != _lastBounds.Y ||
@@ -193,8 +194,7 @@ public sealed partial class SidebarOverlayWindow : Window
         {
             _lastBounds = targetBounds;
             _appWindow.MoveAndResize(targetBounds);
-            int cornerPx = useRoundedCard ? (int)Math.Round(16.0 * dpiScale) : 0;
-            Win32Native.ApplyRoundedWindowRegion(_hwnd, targetBounds.Width, targetBounds.Height, cornerPx);
+            Win32Native.ApplyOledDwmChrome(_hwnd, roundCorners: useRoundedCard);
         }
 
         if (!IsShown)

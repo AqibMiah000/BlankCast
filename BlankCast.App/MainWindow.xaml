@@ -6,107 +6,46 @@
     Title="BlankCast">
 
     <Grid x:Name="RootContainer" Background="#000000" KeyDown="RootContainer_KeyDown">
-        <Border
-            x:Name="WindowFrameBorder"
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleBarRow" Height="32" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Minimal Custom Draggable Titlebar (visible in Idle & Windowed Mirroring) -->
+        <Grid
+            x:Name="CustomTitleBar"
+            Grid.Row="0"
             Background="#000000"
-            BorderBrush="Transparent"
-            BorderThickness="0"
-            CornerRadius="0">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition x:Name="TitleBarRow" Height="32" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+            BorderBrush="#1A1A1A"
+            BorderThickness="0,0,0,1">
+            <StackPanel
+                x:Name="TitleBarLabelPanel"
+                Orientation="Horizontal"
+                Spacing="10"
+                VerticalAlignment="Center"
+                Margin="14,0,140,0">
+                <TextBlock
+                    Text="blankcast"
+                    FontSize="11"
+                    CharacterSpacing="140"
+                    Foreground="#8A8A8A"
+                    VerticalAlignment="Center" />
+                <TextBlock
+                    x:Name="TitleBarSessionText"
+                    Text=""
+                    Visibility="Collapsed"
+                    FontSize="11"
+                    Foreground="#555555"
+                    VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
 
-                <!-- Minimal Custom Draggable Titlebar (visible in Idle & Windowed Mirroring) -->
-                <Grid
-                    x:Name="CustomTitleBar"
-                    Grid.Row="0"
-                    Background="#000000"
-                    BorderBrush="#1A1A1A"
-                    BorderThickness="0,0,0,1"
-                    PointerPressed="CustomTitleBar_PointerPressed"
-                    DoubleTapped="CustomTitleBar_DoubleTapped">
-                    <StackPanel
-                        x:Name="TitleBarLabelPanel"
-                        Orientation="Horizontal"
-                        Spacing="10"
-                        VerticalAlignment="Center"
-                        Margin="18,0,104,0">
-                        <TextBlock
-                            Text="blankcast"
-                            FontSize="11"
-                            CharacterSpacing="140"
-                            Foreground="#8A8A8A"
-                            VerticalAlignment="Center" />
-                        <TextBlock
-                            x:Name="TitleBarSessionText"
-                            Text=""
-                            Visibility="Collapsed"
-                            FontSize="11"
-                            Foreground="#555555"
-                            VerticalAlignment="Center" />
-                    </StackPanel>
-
-                    <!-- Inset Monochrome Caption Buttons for Curved Mirroring Window -->
-                    <StackPanel
-                        x:Name="MirrorWindowControls"
-                        Visibility="Collapsed"
-                        Orientation="Horizontal"
-                        Spacing="4"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        Margin="0,0,16,0">
-                        <Button
-                            x:Name="MirrorMinBtn"
-                            Width="28"
-                            Height="24"
-                            Padding="0"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="6"
-                            ToolTipService.ToolTip="Minimize"
-                            AutomationProperties.Name="Minimize Window"
-                            Click="MirrorMinBtn_Click">
-                            <FontIcon Glyph="&#xE921;" FontSize="10" Foreground="#777777" />
-                        </Button>
-                        <Button
-                            x:Name="MirrorMaxBtn"
-                            Width="28"
-                            Height="24"
-                            Padding="0"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="6"
-                            ToolTipService.ToolTip="Maximize / Restore"
-                            AutomationProperties.Name="Maximize or Restore Window"
-                            Click="MirrorMaxBtn_Click">
-                            <FontIcon x:Name="MirrorMaxGlyph" Glyph="&#xE922;" FontSize="10" Foreground="#777777" />
-                        </Button>
-                        <Button
-                            x:Name="MirrorCloseBtn"
-                            Width="28"
-                            Height="24"
-                            Padding="0"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="6"
-                            ToolTipService.ToolTip="Close"
-                            AutomationProperties.Name="Close Window"
-                            Click="MirrorCloseBtn_Click">
-                            <FontIcon Glyph="&#xE8BB;" FontSize="10" Foreground="#777777" />
-                        </Button>
-                    </StackPanel>
-                </Grid>
-
-                <!-- Primary View Stack -->
-                <Grid Grid.Row="1">
-                    <views:IdleView x:Name="IdleViewControl" Visibility="Visible" />
-                    <views:MirroringView x:Name="MirroringViewControl" Visibility="Collapsed" />
-                    <views:SettingsDrawer x:Name="SettingsDrawerControl" Visibility="Collapsed" />
-                    <views:ShortcutsOverlay x:Name="ShortcutsOverlayControl" Visibility="Collapsed" />
-                </Grid>
-            </Grid>
-        </Border>
+        <!-- Primary View Stack -->
+        <Grid Grid.Row="1">
+            <views:IdleView x:Name="IdleViewControl" Visibility="Visible" />
+            <views:MirroringView x:Name="MirroringViewControl" Visibility="Collapsed" />
+            <views:SettingsDrawer x:Name="SettingsDrawerControl" Visibility="Collapsed" />
+            <views:ShortcutsOverlay x:Name="ShortcutsOverlayControl" Visibility="Collapsed" />
+        </Grid>
     </Grid>
 </Window>
