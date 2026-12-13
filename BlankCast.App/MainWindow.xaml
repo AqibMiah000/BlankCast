@@ -32,7 +32,7 @@
                         Orientation="Horizontal"
                         Spacing="10"
                         VerticalAlignment="Center"
-                        Margin="14,0,140,0">
+                        Margin="18,0,104,0">
                         <TextBlock
                             Text="blankcast"
                             FontSize="11"
@@ -56,7 +56,7 @@
                         Spacing="4"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center"
-                        Margin="0,0,18,0">
+                        Margin="0,0,16,0">
                         <Button
                             x:Name="MirrorMinBtn"
                             Width="28"
@@ -68,7 +68,7 @@
                             ToolTipService.ToolTip="Minimize"
                             AutomationProperties.Name="Minimize Window"
                             Click="MirrorMinBtn_Click">
-                            <FontIcon Glyph="&#xE921;" FontSize="10" Foreground="#8A8A8A" />
+                            <FontIcon Glyph="&#xE921;" FontSize="10" Foreground="#777777" />
                         </Button>
                         <Button
                             x:Name="MirrorMaxBtn"
@@ -81,7 +81,7 @@
                             ToolTipService.ToolTip="Maximize / Restore"
                             AutomationProperties.Name="Maximize or Restore Window"
                             Click="MirrorMaxBtn_Click">
-                            <FontIcon x:Name="MirrorMaxGlyph" Glyph="&#xE922;" FontSize="10" Foreground="#8A8A8A" />
+                            <FontIcon x:Name="MirrorMaxGlyph" Glyph="&#xE922;" FontSize="10" Foreground="#777777" />
                         </Button>
                         <Button
                             x:Name="MirrorCloseBtn"
@@ -94,7 +94,7 @@
                             ToolTipService.ToolTip="Close"
                             AutomationProperties.Name="Close Window"
                             Click="MirrorCloseBtn_Click">
-                            <FontIcon Glyph="&#xE8BB;" FontSize="10" Foreground="#8A8A8A" />
+                            <FontIcon Glyph="&#xE8BB;" FontSize="10" Foreground="#777777" />
                         </Button>
                     </StackPanel>
                 </Grid>

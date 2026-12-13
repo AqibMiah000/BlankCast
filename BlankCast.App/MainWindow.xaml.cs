@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
     private readonly NativeVideoHost _videoHost;
     private readonly SidebarOverlayWindow _sidebarOverlay;
     private readonly EdgeHandleWindow _edgeHandle;
+    private readonly SettingsWindow _settingsWindow;
     private readonly TrayIconService _trayIcon = new();
     private readonly UISettings _uiSettings = new();
 
@@ -85,6 +86,7 @@ public sealed partial class MainWindow : Window
         _videoHost = new NativeVideoHost(_hwnd, _inputMapper);
         _sidebarOverlay = new SidebarOverlayWindow(_hwnd);
         _edgeHandle = new EdgeHandleWindow(_hwnd);
+        _settingsWindow = new SettingsWindow(_hwnd);
 
         _sidebarAnimTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         _sidebarAnimTimer.Tick += SidebarAnimTimer_Tick;
@@ -157,14 +159,14 @@ public sealed partial class MainWindow : Window
         int winW = Math.Max(1, winRect.Right - winRect.Left);
         int winH = Math.Max(1, winRect.Bottom - winRect.Top);
 
-        int outerRadiusPx = Math.Clamp((int)Math.Round(Math.Min(winW, winH) * 0.095), 24, 44);
-        int bezelPx = (int)Math.Round(6.0 * scale);
-        int innerRadiusPx = Math.Max(16, outerRadiusPx - bezelPx);
+        int outerRadiusPx = Math.Clamp((int)Math.Round(Math.Min(winW, winH) * 0.072), 20, 32);
+        int bezelPx = (int)Math.Round(2.0 * scale);
+        int innerRadiusPx = Math.Max(14, outerRadiusPx - bezelPx);
 
         Win32Native.ApplyRoundedWindowRegion(_hwnd, winW, winH, outerRadiusPx);
         WindowFrameBorder.CornerRadius = new CornerRadius(outerRadiusPx / scale);
-        WindowFrameBorder.BorderThickness = new Thickness(1.5);
-        WindowFrameBorder.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 38, 38, 38));
+        WindowFrameBorder.BorderThickness = new Thickness(1);
+        WindowFrameBorder.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 31, 31, 31));
         _videoHost.SetCornerRadius(innerRadiusPx);
     }
 
@@ -182,17 +184,30 @@ public sealed partial class MainWindow : Window
 
         if (_isMirroring)
         {
-            TitleBarRow.Height = new GridLength(34);
+            bool maximized = IsMaximizedWindow();
+            TitleBarRow.Height = new GridLength(32);
             CustomTitleBar.Visibility = Visibility.Visible;
             CustomTitleBar.BorderThickness = new Thickness(0);
-            TitleBarLabelPanel.Margin = new Thickness(24, 0, 118, 0);
+            TitleBarLabelPanel.Margin = maximized
+                ? new Thickness(14, 0, 118, 0)
+                : new Thickness(18, 0, 104, 0);
             MirrorWindowControls.Visibility = Visibility.Visible;
-            MirrorMaxGlyph.Glyph = IsMaximizedWindow() ? "\uE923" : "\uE922";
+            MirrorMaxGlyph.Glyph = maximized ? "\uE923" : "\uE922";
             ExtendsContentIntoTitleBar = false;
 
             if (_appWindow.Presenter is OverlappedPresenter presenter)
             {
-                presenter.SetBorderAndTitleBar(true, false);
+                if (maximized)
+                {
+                    presenter.SetBorderAndTitleBar(true, false);
+                    presenter.IsResizable = true;
+                }
+                else
+                {
+                    // Remove WS_THICKFRAME non-client border completely so no gray/white outer edge renders
+                    presenter.IsResizable = false;
+                    presenter.SetBorderAndTitleBar(false, false);
+                }
             }
             UpdateWindowCornerShape();
             return;
@@ -209,6 +224,7 @@ public sealed partial class MainWindow : Window
         if (_appWindow.Presenter is OverlappedPresenter idlePresenter)
         {
             idlePresenter.SetBorderAndTitleBar(true, true);
+            idlePresenter.IsResizable = true;
         }
 
         if (AppWindowTitleBar.IsCustomizationSupported())
@@ -259,8 +275,11 @@ public sealed partial class MainWindow : Window
         }
         else
         {
+            p.SetBorderAndTitleBar(true, false);
+            p.IsResizable = true;
             p.Maximize();
         }
+        ApplyCustomTitleBar(visible: !_isFullscreen);
     }
 
     private void WireEvents()
@@ -272,6 +291,8 @@ public sealed partial class MainWindow : Window
 
         SettingsDrawerControl.SettingsSaved += OnSettingsSaved;
         SettingsDrawerControl.Closed += CloseSettings;
+        _settingsWindow.SettingsSaved += OnSettingsSaved;
+        _settingsWindow.ClosedRequested += CloseSettings;
         ShortcutsOverlayControl.Closed += CloseShortcuts;
 
         MirroringViewControl.SurfaceSizeChanged += (_, _) => SyncVideoHostBounds();
@@ -372,8 +393,7 @@ public sealed partial class MainWindow : Window
         {
             if (args.DidSizeChange || args.DidPresenterChange)
             {
-                MirrorMaxGlyph.Glyph = IsMaximizedWindow() ? "\uE923" : "\uE922";
-                UpdateWindowCornerShape();
+                ApplyCustomTitleBar(visible: !_isFullscreen);
             }
             SyncVideoHostBounds();
             if (_sidebarOverlay.IsShown)
@@ -498,6 +518,9 @@ public sealed partial class MainWindow : Window
         _hasVideoStream = false;
         _isAudioOnly = false;
         _sidebarPinnedOpen = false;
+        _isSettingsOpen = false;
+        _settingsWindow.HideWindow();
+        SettingsDrawerControl.Visibility = Visibility.Collapsed;
         _telemetryTimer.Stop();
         _sidebarAnimTimer.Stop();
         ResetSidebarImmediate();
@@ -517,6 +540,7 @@ public sealed partial class MainWindow : Window
         }
         _sidebarOverlay.SetAlwaysOnTop(false);
         _edgeHandle.SetAlwaysOnTop(false);
+        _settingsWindow.SetAlwaysOnTop(false);
 
         ApplyCustomTitleBar(visible: true);
         UpdateTitleBarSessionLabel();
@@ -531,6 +555,8 @@ public sealed partial class MainWindow : Window
     private void HideToTray()
     {
         _isHiddenInTray = true;
+        _isSettingsOpen = false;
+        _settingsWindow.HideWindow();
         _sidebarAnimTimer.Stop();
         _telemetryTimer.Stop();
         ResetSidebarImmediate();
@@ -787,15 +813,18 @@ public sealed partial class MainWindow : Window
             _appWindow.Size.Width,
             _appWindow.Size.Height);
 
+        int bezelPx = IsCurvedMirroringActive() ? (int)Math.Round(2.0 * _videoHost.GetDpiScale()) : 0;
         var fitted = WindowGeometryHelper.ComputeFittedWindowBounds(
             current,
             area,
             fmt.Width,
             fmt.Height,
             GetTitleBarOffsetPx(),
-            _isMiniMode);
+            _isMiniMode,
+            bezelPx);
 
         _appWindow.MoveAndResize(fitted);
+        UpdateWindowCornerShape();
     }
 
     private void SaveCurrentWindowBounds()
@@ -863,19 +892,21 @@ public sealed partial class MainWindow : Window
 
     private void SyncVideoHostBounds()
     {
-        if (!_isMirroring || _isAudioOnly || _isSettingsOpen || _isShortcutsOpen || _isHiddenInTray)
+        bool inWindowSettings = SettingsDrawerControl.Visibility == Visibility.Visible;
+        if (!_isMirroring || _isAudioOnly || inWindowSettings || _isShortcutsOpen || _isHiddenInTray)
         {
             _videoHost.SetVisible(false);
             return;
         }
 
+        if (!Win32Native.GetClientRect(_hwnd, out var cRect)) return;
         double scale = _videoHost.GetDpiScale();
-        int clientW = Math.Max(1, (int)Math.Round(RootContainer.ActualWidth * scale));
-        int clientH = Math.Max(1, (int)Math.Round(RootContainer.ActualHeight * scale));
+        int clientW = Math.Max(1, cRect.Right - cRect.Left);
+        int clientH = Math.Max(1, cRect.Bottom - cRect.Top);
         int topOffset = GetTitleBarOffsetPx();
 
         bool curved = IsCurvedMirroringActive();
-        int bezelPx = curved ? (int)Math.Round(6.0 * scale) : 0;
+        int bezelPx = curved ? (int)Math.Round(2.0 * scale) : 0;
         int x = bezelPx;
         int y = topOffset;
         int videoWidth = Math.Max(1, clientW - (bezelPx * 2));
@@ -1034,6 +1065,7 @@ public sealed partial class MainWindow : Window
         }
         _sidebarOverlay.SetAlwaysOnTop(_isMiniMode);
         _edgeHandle.SetAlwaysOnTop(_isMiniMode);
+        _settingsWindow.SetAlwaysOnTop(_isMiniMode);
 
         if (_isMiniMode)
         {
@@ -1122,14 +1154,28 @@ public sealed partial class MainWindow : Window
         _sidebarAnimTimer.Stop();
         ResetSidebarImmediate();
         _edgeHandle.HideImmediate();
-        _videoHost.SetVisible(false);
-        SettingsDrawerControl.LoadFrom(_settings);
-        SettingsDrawerControl.Visibility = Visibility.Visible;
+
+        if (_isMirroring && !_isFullscreen && !_isAudioOnly)
+        {
+            SettingsDrawerControl.Visibility = Visibility.Collapsed;
+            _settingsWindow.SetAlwaysOnTop(_isMiniMode);
+            _settingsWindow.Open(_settings, _videoHost.GetDpiScale());
+            SyncVideoHostBounds();
+        }
+        else
+        {
+            _settingsWindow.HideWindow();
+            _videoHost.SetVisible(false);
+            SettingsDrawerControl.SetStandaloneMode(false);
+            SettingsDrawerControl.LoadFrom(_settings);
+            SettingsDrawerControl.Visibility = Visibility.Visible;
+        }
     }
 
     private void CloseSettings()
     {
         _isSettingsOpen = false;
+        _settingsWindow.HideWindow();
         SettingsDrawerControl.Visibility = Visibility.Collapsed;
         SyncVideoHostBounds();
         if (_isMirroring && !_isShortcutsOpen && !_sidebarAnimTimer.IsEnabled)
@@ -1141,6 +1187,7 @@ public sealed partial class MainWindow : Window
     private void OpenShortcuts()
     {
         _isSettingsOpen = false;
+        _settingsWindow.HideWindow();
         SettingsDrawerControl.Visibility = Visibility.Collapsed;
         _isShortcutsOpen = true;
         _sidebarAnimTimer.Stop();
@@ -1343,6 +1390,7 @@ public sealed partial class MainWindow : Window
         _telemetryTimer.Stop();
         _edgeHandle.Close();
         _sidebarOverlay.Close();
+        _settingsWindow.Close();
         _trayIcon.Dispose();
         _uxPlay.Dispose();
         _bleHid.Dispose();

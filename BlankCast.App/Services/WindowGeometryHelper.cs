@@ -18,16 +18,21 @@ public static class WindowGeometryHelper
         int streamWidth,
         int streamHeight,
         int titleBarHeightPx,
-        bool isMiniMode)
+        bool isMiniMode,
+        int bezelPx = 0)
     {
         int safeStreamW = Math.Max(1, streamWidth);
         int safeStreamH = Math.Max(1, streamHeight);
         int safeTitleH = Math.Max(0, titleBarHeightPx);
+        int safeBezel = Math.Max(0, bezelPx);
+        int extraW = safeBezel * 2;
+        int extraH = safeTitleH + safeBezel;
         double aspect = (double)safeStreamW / safeStreamH;
 
         int maxWinW = Math.Max(320, (int)Math.Round(workArea.Width * 0.90));
         int maxWinH = Math.Max(320, (int)Math.Round(workArea.Height * 0.90));
-        int maxContentH = Math.Max(200, maxWinH - safeTitleH);
+        int maxContentW = Math.Max(240, maxWinW - extraW);
+        int maxContentH = Math.Max(200, maxWinH - extraH);
 
         int contentW;
         int contentH;
@@ -35,7 +40,7 @@ public static class WindowGeometryHelper
         if (isMiniMode)
         {
             int targetMiniW = (aspect < 1.0) ? 340 : 540;
-            contentW = Math.Clamp(targetMiniW, 240, maxWinW);
+            contentW = Math.Clamp(targetMiniW, 240, maxContentW);
             contentH = (int)Math.Round(contentW / aspect);
             if (contentH > maxContentH)
             {
@@ -45,12 +50,12 @@ public static class WindowGeometryHelper
         }
         else
         {
-            int curContentH = Math.Max(420, currentBounds.Height - safeTitleH);
+            int curContentH = Math.Max(420, currentBounds.Height - extraH);
             contentH = Math.Clamp(curContentH, 420, maxContentH);
             contentW = (int)Math.Round(contentH * aspect);
-            if (contentW > maxWinW)
+            if (contentW > maxContentW)
             {
-                contentW = maxWinW;
+                contentW = maxContentW;
                 contentH = Math.Max(240, (int)Math.Round(contentW / aspect));
             }
             if (contentW < 340)
@@ -60,8 +65,8 @@ public static class WindowGeometryHelper
             }
         }
 
-        int finalW = Math.Clamp(contentW, 240, workArea.Width);
-        int finalH = Math.Clamp(contentH + safeTitleH, 240, workArea.Height);
+        int finalW = Math.Clamp(contentW + extraW, 240, workArea.Width);
+        int finalH = Math.Clamp(contentH + extraH, 240, workArea.Height);
 
         int centerX = currentBounds.X + (currentBounds.Width / 2);
         int centerY = currentBounds.Y + (currentBounds.Height / 2);

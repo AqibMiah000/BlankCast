@@ -115,4 +115,27 @@ public sealed class WindowGeometryHelperTests
         Assert.Equal(SidebarDockSide.InsideRight, side);
         Assert.Equal(1920 - 256, bounds.X);
     }
+
+    [Fact]
+    public void ComputeFittedWindowBounds_WithBezel_MatchesInteriorStreamAspectRatio()
+    {
+        var current = new RectInt32(200, 100, 420, 820);
+        int bezel = 2;
+        int titleH = 32;
+        var fitted = WindowGeometryHelper.ComputeFittedWindowBounds(
+            current,
+            WorkArea,
+            streamWidth: 994,
+            streamHeight: 2160,
+            titleBarHeightPx: titleH,
+            isMiniMode: false,
+            bezelPx: bezel);
+
+        int interiorW = fitted.Width - (bezel * 2);
+        int interiorH = fitted.Height - titleH - bezel;
+        double actualAspect = (double)interiorW / interiorH;
+        double expectedAspect = 994.0 / 2160.0;
+
+        Assert.InRange(actualAspect, expectedAspect - 0.005, expectedAspect + 0.005);
+    }
 }

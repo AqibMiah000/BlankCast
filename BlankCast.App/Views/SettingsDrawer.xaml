@@ -3,17 +3,40 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Grid Background="#CC000000">
+    <Grid x:Name="RootScrimHost" Background="#CC000000" SizeChanged="SettingsDrawer_SizeChanged">
+        <Grid.Resources>
+            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="SliderTrackFill" Color="#FF262626" />
+            <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#FF333333" />
+            <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#FF333333" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FF000000" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FF000000" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FF000000" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#FF555555" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#FF8A8A8A" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FF8A8A8A" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#FFFFFFFF" />
+        </Grid.Resources>
+
         <!-- Scrim click closes drawer -->
-        <Grid Background="Transparent" PointerPressed="Scrim_PointerPressed" />
+        <Grid x:Name="ScrimGrid" Background="Transparent" PointerPressed="Scrim_PointerPressed" />
 
         <Border
-            Width="380"
+            x:Name="DrawerBorder"
+            MaxWidth="400"
             HorizontalAlignment="Right"
             Background="#0A0A0A"
             BorderBrush="#1A1A1A"
             BorderThickness="1,0,0,0"
-            Padding="28,28">
+            Padding="22,22">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -21,8 +44,13 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Header -->
-                <Grid Grid.Row="0" Margin="0,0,0,20">
+                <!-- Header (draggable when hosted as standalone window) -->
+                <Grid
+                    x:Name="HeaderGrid"
+                    Grid.Row="0"
+                    Background="#0A0A0A"
+                    Margin="0,0,0,18"
+                    PointerPressed="HeaderGrid_PointerPressed">
                     <StackPanel Spacing="4">
                         <TextBlock
                             Text="SETTINGS"

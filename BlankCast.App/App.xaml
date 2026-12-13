@@ -9,6 +9,30 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFD4D4D4" />
+                    <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFD4D4D4" />
+                    <SolidColorBrush x:Key="SliderTrackFill" Color="#FF262626" />
+                    <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#FF333333" />
+                    <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#FF333333" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FFD4D4D4" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FF000000" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FF000000" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FF000000" />
+                    <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#FF555555" />
+                    <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#FF8A8A8A" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FF8A8A8A" />
+                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#FFFFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
             <!-- Pure Monochrome OLED Palette -->
             <Color x:Key="OledBlackColor">#FF000000</Color>
             <Color x:Key="OledSurfaceColor">#FF0A0A0A</Color>
@@ -36,6 +60,18 @@
             <SolidColorBrush x:Key="SliderTrackFill" Color="#FF262626" />
             <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#FF333333" />
             <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#FF333333" />
+
+            <!-- Monochrome ToggleSwitch Overrides -->
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FFD4D4D4" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FF000000" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FF000000" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FF000000" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#FF555555" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#FF8A8A8A" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FF8A8A8A" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#FFFFFFFF" />
 
             <Style x:Key="OledPillButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="#0A0A0A" />
